@@ -68,6 +68,7 @@ Enumeration Gadgets
   #STR_IMG_INPUT
   #BTN_BROWSE_IMG
   #TXT_IMG_INFO
+  #LIST_IMG_FILES
   #COMBO_IMG_FORMAT
   #TXT_IMG_FORMAT_LABEL
   #TXT_IMG_QUALITY_LABEL
@@ -947,9 +948,10 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   AddGadgetItem(#PANEL_TABS, -1, "Image Convert")
   
   TextGadget(#PB_Any, #PAD, 10, 50, 20, "Mode:")
-  ComboBoxGadget(#COMBO_IMG_MODE, 60, 8, 130, 25)
+  ComboBoxGadget(#COMBO_IMG_MODE, 60, 8, 145, 25)
   AddGadgetItem(#COMBO_IMG_MODE, -1, "Single File")
   AddGadgetItem(#COMBO_IMG_MODE, -1, "Folder (Batch)")
+  AddGadgetItem(#COMBO_IMG_MODE, -1, "Multiple Files")
   SetGadgetState(#COMBO_IMG_MODE, 0)
   
   TextGadget(#PB_Any, #PAD, 42, 50, 20, "Input:")
@@ -968,6 +970,11 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   TrackBarGadget(#TRACK_IMG_QUALITY, 75, 135, 250, 25, 1, 100)
   SetGadgetState(#TRACK_IMG_QUALITY, 92)
   TextGadget(#TXT_IMG_QUALITY_VAL, 335, 138, 50, 20, "92%")
+  
+  ListIconGadget(#LIST_IMG_FILES, #PAD, 168, #CONTENT_W, #CHK_Y - 176, "#", 35, #PB_ListIcon_FullRowSelect | #PB_ListIcon_GridLines)
+  AddGadgetColumn(#LIST_IMG_FILES, 1, "File Name", 260)
+  AddGadgetColumn(#LIST_IMG_FILES, 2, "Size (Before -> After)", #CONTENT_W - 317)
+  HideGadget(#LIST_IMG_FILES, #True)
   
   ; --- Bottom-pinned ---
   CheckBoxGadget(#CHK_CUSTOM_SAVE_IMG, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
@@ -1108,19 +1115,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
                       EndIf
                         
                     Case 4 ; Image Convert (تغییر ایندکس از 3 به 4)
-                        If GetGadgetState(#COMBO_IMG_MODE) = 0
-                            If FileSize(droppedItem) >= 0
-                                gImgInputPath = droppedItem
-                                gImgFolderPath = ""
-                                SetGadgetText(#STR_IMG_INPUT, droppedItem)
-                            EndIf
-                        Else
-                            If FileSize(droppedItem) = -2
-                                gImgFolderPath = droppedItem
-                                gImgInputPath = ""
-                                SetGadgetText(#STR_IMG_INPUT, droppedItem)
-                            EndIf
-                        EndIf
+                        HandleImageDrop(dropFiles)
                         
                     Case 5 ; Image Size (تغییر ایندکس از 4 به 5)
                         If FileSize(droppedItem) >= 0

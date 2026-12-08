@@ -72,10 +72,40 @@ Procedure.s BuildImageConvertArgs(inputFile.s, outputFile.s, formatIdx, quality)
 EndProcedure
 
 ; =====================================================================
-; Scan folder for supported image files
+; Format before -> after size change string for list column
+; =====================================================================
+Procedure.s FormatSizeChange(origSize.q, newSize.q)
+  Protected pct.q
+  Protected sign.s = ""
+  If origSize > 0
+    pct = Round((newSize - origSize) * 100.0 / origSize, #PB_Round_Nearest)
+    If pct > 0 : sign = "+" : EndIf
+    ProcedureReturn FormatFileSize(origSize) + " -> " + FormatFileSize(newSize) + " (" + sign + Str(pct) + "%)"
+  EndIf
+  ProcedureReturn FormatFileSize(origSize) + " -> " + FormatFileSize(newSize)
+EndProcedure
+
+; =====================================================================
+; Populate #LIST_IMG_FILES from gImgFiles()
+; =====================================================================
+Procedure PopulateImgFileList()
+  Protected i, fSize.q
+  ClearGadgetItems(#LIST_IMG_FILES)
+  For i = 0 To gImgFileCount - 1
+    fSize = FileSize(gImgFiles(i))
+    AddGadgetItem(#LIST_IMG_FILES, -1, Str(i + 1) + Chr(10) + GetFilePart(gImgFiles(i)) + Chr(10) + FormatFileSize(fSize))
+  Next
+EndProcedure
+
+; =====================================================================
+; Scan folder for supported image files (stores full paths)
 ; =====================================================================
 Procedure ScanImageFolder(folder.s)
   Protected dir, count = 0, idx = 0
+  
+  If Right(folder, 1) <> "\" And Right(folder, 1) <> "/"
+    folder + "\"
+  EndIf
   
   gImgFileCount = 0
   ReDim gImgFiles(0)
@@ -98,13 +128,13 @@ Procedure ScanImageFolder(folder.s)
   ReDim gImgFiles(count - 1)
   gImgFileCount = count
   
-  ; Second pass: collect filenames
+  ; Second pass: collect full file paths
   dir = ExamineDirectory(#PB_Any, folder, "*.*")
   If dir
     While NextDirectoryEntry(dir)
       If DirectoryEntryType(dir) = #PB_DirectoryEntry_File
         If IsImageSupported(DirectoryEntryName(dir))
-          gImgFiles(idx) = DirectoryEntryName(dir)
+          gImgFiles(idx) = folder + DirectoryEntryName(dir)
           idx + 1
         EndIf
       EndIf
@@ -247,52 +277,83 @@ Procedure DoImageConvert()
     EndIf
     
   Else
-    ; --- Folder (Batch) Mode ---
-    If gImgFolderPath = ""
-      MessageRequester("Alzara Vision", "Please select a folder.")
-      ProcedureReturn
+    ; --- Folder (Batch) or Multiple Files Mode ---
+    If mode = 1
+      If gImgFolderPath = ""
+        MessageRequester("Alzara Vision", "Please select a folder.")
+        ProcedureReturn
+      EndIf
+      If gImgFileCount = 0
+        ScanImageFolder(gImgFolderPath)
+        PopulateImgFileList()
+      EndIf
+      If gImgFileCount = 0
+        MessageRequester("Alzara Vision", "No supported image files found in folder.")
+        ProcedureReturn
+      EndIf
+    Else
+      If gImgFileCount = 0
+        MessageRequester("Alzara Vision", "Please select or drag & drop image files.")
+        ProcedureReturn
+      EndIf
     EndIf
     
-    Protected fileCount = ScanImageFolder(gImgFolderPath)
-    If fileCount = 0
-      MessageRequester("Alzara Vision", "No supported image files found in folder.")
-      ProcedureReturn
-    EndIf
+    Protected fileCount = gImgFileCount
+    Protected origSize.q, newSize.q, targetDir.s
     
     ; Determine output folder
     If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_IMG) = #PB_Checkbox_Checked)
-      saveFolder = PathRequester("Select output folder", gImgFolderPath)
+      Protected defaultSaveDir.s = gImgFolderPath
+      If defaultSaveDir = "" And fileCount > 0
+        defaultSaveDir = GetPathPart(gImgFiles(0))
+      EndIf
+      saveFolder = PathRequester("Select output folder", defaultSaveDir)
       If saveFolder = "" : ProcedureReturn : EndIf
+      If Right(saveFolder, 1) <> "\" And Right(saveFolder, 1) <> "/"
+        saveFolder + "\"
+      EndIf
     Else
-      saveFolder = gImgFolderPath
+      saveFolder = ""
     EndIf
     
-    DisableGadget(#BTN_IMG_CONVERT, #True) : DisableGadget(#BTN_BROWSE_IMG, #True)
+    DisableGadget(#BTN_IMG_CONVERT, #True) : DisableGadget(#BTN_BROWSE_IMG, #True) : DisableGadget(#COMBO_IMG_MODE, #True)
     HideGadget(#BTN_CANCEL_IMG, #False)
     SetGadgetText(#TXT_STATUS_IMG, "Converting 0 of " + Str(fileCount) + " files...")
     
     For i = 0 To gImgFileCount - 1
       If gImgCancelled : Break : EndIf
       
-      inputFile = gImgFolderPath + gImgFiles(i)
-      baseName = GetFilePart(gImgFiles(i), #PB_FileSystem_NoExtension)
-      outputFile = saveFolder + baseName + "." + outExt
+      inputFile = gImgFiles(i)
+      origSize = FileSize(inputFile)
+      baseName = GetFilePart(inputFile, #PB_FileSystem_NoExtension)
+      If saveFolder <> ""
+        targetDir = saveFolder
+      Else
+        targetDir = GetPathPart(inputFile)
+      EndIf
+      outputFile = targetDir + baseName + "." + outExt
       
       ; Skip if input = output
       If LCase(inputFile) = LCase(outputFile)
-        outputFile = saveFolder + baseName + "_converted." + outExt
+        outputFile = targetDir + baseName + "_converted." + outExt
       EndIf
       
+      SetGadgetItemText(#LIST_IMG_FILES, i, FormatFileSize(origSize) + " -> Converting...", 2)
       progressPct = Int((i + 1) * 100.0 / fileCount)
       SetGadgetState(#PROG_IMG, progressPct)
-      SetGadgetText(#TXT_STATUS_IMG, "Converting " + Str(i + 1) + " of " + Str(fileCount) + "... (" + gImgFiles(i) + ")")
+      SetGadgetText(#TXT_STATUS_IMG, "Converting " + Str(i + 1) + " of " + Str(fileCount) + "... (" + GetFilePart(inputFile) + ")")
       
       If ConvertSingleImage(inputFile, outputFile, formatIdx, quality)
         successCount + 1
         gImgLastSavePath = outputFile
+        newSize = FileSize(outputFile)
+        SetGadgetItemText(#LIST_IMG_FILES, i, FormatSizeChange(origSize, newSize), 2)
       Else
-        If gImgCancelled = #False
+        If gImgCancelled
+          SetGadgetItemText(#LIST_IMG_FILES, i, FormatFileSize(origSize) + " -> Cancelled", 2)
+        Else
           failCount + 1
+          SetGadgetItemText(#LIST_IMG_FILES, i, FormatFileSize(origSize) + " -> Failed", 2)
           WriteLog("ImgConvert FAIL: " + inputFile)
         EndIf
       EndIf
@@ -309,54 +370,185 @@ Procedure DoImageConvert()
       resultMsg + ")"
       SetGadgetText(#TXT_STATUS_IMG, resultMsg)
       HideGadget(#BTN_OPEN_FOLDER_IMG, #False)
-      MessageRequester(#APP_TITLE, "Batch conversion completed!" + #CRLF$ + "Success: " + Str(successCount) + #CRLF$ + "Failed: " + Str(failCount) + #CRLF$ + "Output: " + saveFolder)
+      Protected outSummary.s = saveFolder
+      If outSummary = "" : outSummary = "Same folder as input" : EndIf
+      MessageRequester(#APP_TITLE, "Batch conversion completed!" + #CRLF$ + "Success: " + Str(successCount) + #CRLF$ + "Failed: " + Str(failCount) + #CRLF$ + "Output: " + outSummary)
     EndIf
   EndIf
   
-  DisableGadget(#BTN_IMG_CONVERT, #False) : DisableGadget(#BTN_BROWSE_IMG, #False)
+  DisableGadget(#BTN_IMG_CONVERT, #False) : DisableGadget(#BTN_BROWSE_IMG, #False) : DisableGadget(#COMBO_IMG_MODE, #False)
   HideGadget(#BTN_CANCEL_IMG, #True)
 EndProcedure
 
 ; =====================================================================
-; LoadImageInput: called when user browses for file or folder
+; Load a single image file into Image Convert tab
+; =====================================================================
+Procedure LoadImageSingleFile(path.s)
+  Protected info.s
+  SetGadgetState(#COMBO_IMG_MODE, 0)
+  HideGadget(#LIST_IMG_FILES, #True)
+  ClearGadgetItems(#LIST_IMG_FILES)
+  gImgInputPath = path
+  gImgFolderPath = ""
+  gImgFileCount = 0
+  ReDim gImgFiles(0)
+  SetGadgetText(#STR_IMG_INPUT, path)
+  info = GetFilePart(path) + "  |  " + FormatFileSize(FileSize(path)) + "  |  " + UCase(GetExtensionPart(path))
+  SetGadgetText(#TXT_IMG_INFO, info)
+  DisableGadget(#BTN_IMG_CONVERT, #False)
+  SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
+  SetGadgetText(#TXT_STATUS_IMG, "Ready. Click Convert.")
+  SetGadgetState(#PROG_IMG, 0)
+  HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
+EndProcedure
+
+; =====================================================================
+; Load a folder into Image Convert tab
+; =====================================================================
+Procedure LoadImageFolderPath(path.s)
+  Protected fileCount, info.s
+  If Right(path, 1) <> "\" And Right(path, 1) <> "/"
+    path + "\"
+  EndIf
+  SetGadgetState(#COMBO_IMG_MODE, 1)
+  HideGadget(#LIST_IMG_FILES, #False)
+  gImgFolderPath = path
+  gImgInputPath = ""
+  SetGadgetText(#STR_IMG_INPUT, path)
+  fileCount = ScanImageFolder(path)
+  PopulateImgFileList()
+  info = Str(fileCount) + " supported image(s) found"
+  SetGadgetText(#TXT_IMG_INFO, info)
+  If fileCount > 0
+    DisableGadget(#BTN_IMG_CONVERT, #False)
+    SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(fileCount) + " file(s) to convert.")
+  Else
+    DisableGadget(#BTN_IMG_CONVERT, #True)
+    SetGadgetText(#TXT_STATUS_IMG, "No supported images found.")
+  EndIf
+  SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
+  SetGadgetState(#PROG_IMG, 0)
+  HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
+EndProcedure
+
+; =====================================================================
+; HandleImageDrop: handles single file, folder, or multiple files drop
+; =====================================================================
+Procedure HandleImageDrop(dropFiles.s)
+  Protected totalItems = CountString(dropFiles, #LF$) + 1
+  Protected i, item.s
+  Protected validCount = 0
+  
+  ; Count non-empty items
+  Protected nonEmptyCount = 0
+  Protected singleItem.s = ""
+  For i = 1 To totalItems
+    item = Trim(StringField(dropFiles, i, #LF$), Chr(13))
+    If item <> ""
+      nonEmptyCount + 1
+      If nonEmptyCount = 1 : singleItem = item : EndIf
+    EndIf
+  Next
+  
+  If nonEmptyCount = 0 : ProcedureReturn : EndIf
+  
+  If nonEmptyCount = 1
+    If FileSize(singleItem) = -2
+      LoadImageFolderPath(singleItem)
+      ProcedureReturn
+    ElseIf FileSize(singleItem) >= 0
+      If IsImageSupported(singleItem)
+        LoadImageSingleFile(singleItem)
+      Else
+        MessageRequester("Alzara Vision", "Unsupported image format: " + GetFilePart(singleItem))
+      EndIf
+      ProcedureReturn
+    EndIf
+  EndIf
+  
+  ; Multiple items dropped: collect all supported image files
+  ReDim gImgFiles(nonEmptyCount - 1)
+  gImgFileCount = 0
+  For i = 1 To totalItems
+    item = Trim(StringField(dropFiles, i, #LF$), Chr(13))
+    If item <> "" And FileSize(item) >= 0 And IsImageSupported(item)
+      gImgFiles(validCount) = item
+      validCount + 1
+    EndIf
+  Next
+  
+  If validCount = 0
+    ReDim gImgFiles(0)
+    MessageRequester("Alzara Vision", "No supported image files found in dropped items.")
+    ProcedureReturn
+  EndIf
+  
+  gImgFileCount = validCount
+  ReDim gImgFiles(validCount - 1)
+  gImgInputPath = ""
+  gImgFolderPath = ""
+  
+  SetGadgetState(#COMBO_IMG_MODE, 2)
+  HideGadget(#LIST_IMG_FILES, #False)
+  PopulateImgFileList()
+  SetGadgetText(#STR_IMG_INPUT, Str(validCount) + " file(s) selected")
+  SetGadgetText(#TXT_IMG_INFO, Str(validCount) + " supported image(s) ready")
+  DisableGadget(#BTN_IMG_CONVERT, #False)
+  SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
+  SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(validCount) + " file(s) to convert.")
+  SetGadgetState(#PROG_IMG, 0)
+  HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
+EndProcedure
+
+; =====================================================================
+; LoadImageInput: called when user browses for file, folder, or files
 ; =====================================================================
 Procedure LoadImageInput()
   Protected mode = GetGadgetState(#COMBO_IMG_MODE)
-  Protected path.s, info.s, fileCount
+  Protected path.s, fileCount, count = 0
+  Protected NewList selectedFiles.s()
   
   If mode = 0
     ; Single file
     path = OpenFileRequester("Select Image", "", "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0)
-    If path = ""  : ProcedureReturn : EndIf
-    gImgInputPath = path
-    gImgFolderPath = ""
-    SetGadgetText(#STR_IMG_INPUT, path)
-    info = GetFilePart(path) + "  |  " + FormatFileSize(FileSize(path)) + "  |  " + UCase(GetExtensionPart(path))
-    SetGadgetText(#TXT_IMG_INFO, info)
-    DisableGadget(#BTN_IMG_CONVERT, #False)
-    SetGadgetText(#TXT_STATUS_IMG, "Ready. Click Convert.")
-  Else
+    If path = "" : ProcedureReturn : EndIf
+    LoadImageSingleFile(path)
+  ElseIf mode = 1
     ; Folder
     path = PathRequester("Select folder with images", "")
     If path = "" : ProcedureReturn : EndIf
-    gImgFolderPath = path
-    gImgInputPath = ""
-    SetGadgetText(#STR_IMG_INPUT, path)
-    fileCount = ScanImageFolder(path)
-    info = Str(fileCount) + " supported image(s) found"
-    SetGadgetText(#TXT_IMG_INFO, info)
-    If fileCount > 0
-      DisableGadget(#BTN_IMG_CONVERT, #False)
-      SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(fileCount) + " file(s) to convert.")
-    Else
-      DisableGadget(#BTN_IMG_CONVERT, #True)
-      SetGadgetText(#TXT_STATUS_IMG, "No supported images found.")
-    EndIf
+    LoadImageFolderPath(path)
+  Else
+    ; Multiple files
+    path = OpenFileRequester("Select Images", "", "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0, #PB_Requester_MultiSelection)
+    While path <> ""
+      If IsImageSupported(path)
+        AddElement(selectedFiles())
+        selectedFiles() = path
+        count + 1
+      EndIf
+      path = NextSelectedFileName()
+    Wend
+    If count = 0 : ProcedureReturn : EndIf
+    
+    ReDim gImgFiles(count - 1)
+    gImgFileCount = count
+    Protected idx = 0
+    ForEach selectedFiles()
+      gImgFiles(idx) = selectedFiles()
+      idx + 1
+    Next
+    gImgInputPath = "" : gImgFolderPath = ""
+    HideGadget(#LIST_IMG_FILES, #False)
+    PopulateImgFileList()
+    SetGadgetText(#STR_IMG_INPUT, Str(count) + " file(s) selected")
+    SetGadgetText(#TXT_IMG_INFO, Str(count) + " supported image(s) ready")
+    DisableGadget(#BTN_IMG_CONVERT, #False)
+    SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
+    SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(count) + " file(s) to convert.")
+    SetGadgetState(#PROG_IMG, 0)
+    HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
   EndIf
-  
-  SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_IMG, 0)
-  HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
 EndProcedure
 
 ; =====================================================================
@@ -376,7 +568,13 @@ Procedure OnImgModeChange()
   SetGadgetState(#PROG_IMG, 0)
   DisableGadget(#BTN_IMG_CONVERT, #True)
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
-  gImgInputPath = "" : gImgFolderPath = ""
+  ClearGadgetItems(#LIST_IMG_FILES)
+  If GetGadgetState(#COMBO_IMG_MODE) = 0
+    HideGadget(#LIST_IMG_FILES, #True)
+  Else
+    HideGadget(#LIST_IMG_FILES, #False)
+  EndIf
+  gImgInputPath = "" : gImgFolderPath = "" : gImgFileCount = 0 : ReDim gImgFiles(0)
 EndProcedure
 
 ; IDE Options = PureBasic 6.20 (Windows - x64)
