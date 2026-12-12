@@ -1,15 +1,16 @@
 ﻿; ======================================================================
 ; Project : Alzara Vision
-; Version : 1.5
+; Version : 1.6
 ; Author  : Hamed Takmil (aka silvercover)
 ; Language: PureBasic 5.x / 6.x (Windows)
 ; Backend : ffmpeg.exe (place next to this executable)
 ; ======================================================================
 
 EnableExplicit
+UsePNGImageDecoder()
 
 #WIN_MAIN = 0
-#APP_VERSION = "1.5.0"
+#APP_VERSION = "1.6.0"
 #APP_NAME    = "Alzara Vision"
 #APP_TITLE   = #APP_NAME + " " + #APP_VERSION
 #APP_AUTHOR  = "Hamed Takmil (aka silvercover)"
@@ -81,9 +82,11 @@ Enumeration Gadgets
   #PROG_IMG
   #TXT_STATUS_IMG  
   ; --- Image Size Tab ---
+  #COMBO_IMGSZ_MODE
   #STR_IMGSZ_INPUT
   #BTN_BROWSE_IMGSZ
   #TXT_IMGSZ_INFO
+  #LIST_IMGSZ_FILES
   #FRAME_IMGSZ_SLIDER
   #CHK_IMGSZ_SLIDER
   #TXT_IMGSZ_SCALE_LABEL
@@ -130,12 +133,36 @@ Enumeration Gadgets
   #TXT_STATUS_AC
   #STR_AC_META_GENRE
   #STR_AC_META_DESC
+  ; --- Merge Audio Tab ---
+  #COMBO_MA_MODE
+  #STR_MA_FOLDER
+  #BTN_MA_BROWSE
+  #LIST_MA_FILES
+  #BTN_MA_MOVE_UP
+  #BTN_MA_MOVE_DOWN
+  #BTN_MA_REMOVE_ITEM
+  #BTN_MA_RELOAD_LIST
+  #BTN_MA_SORT_AZ
+  #COMBO_MA_FORMAT
+  #COMBO_MA_BITRATE
+  #CHK_CUSTOM_SAVE_MA
+  #BTN_MA_MERGE
+  #BTN_CANCEL_MA
+  #BTN_OPEN_FOLDER_MA
+  #PROG_MA
+  #TXT_STATUS_MA
   
 EndEnumeration
 
 Enumeration Menus
   #MENU_OPEN_LOG
   #MENU_ABOUT
+EndEnumeration
+
+Enumeration Images
+  #IMG_TAB_VIDEO
+  #IMG_TAB_AUDIO
+  #IMG_TAB_IMAGE
 EndEnumeration
 
 Global gLastSavePathReduce.s = ""
@@ -702,6 +729,7 @@ XIncludeFile "MergeVideo.pb"
 XIncludeFile "ImageConvert.pb"
 XIncludeFile "ImageSize.pb"
 XIncludeFile "AudioConvert.pb"
+XIncludeFile "MergeAudio.pb"
 
 ; =====================================================================
 ; MAIN UI
@@ -739,12 +767,16 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   MenuTitle("Help")
   MenuItem(#MENU_ABOUT, "About Alzara Vision")
   
+  CatchImage(#IMG_TAB_VIDEO, ?IconVideo)
+  CatchImage(#IMG_TAB_AUDIO, ?IconAudio)
+  CatchImage(#IMG_TAB_IMAGE, ?IconImage)
+  
   PanelGadget(#PANEL_TABS, 5, 5, #PW, 500)
   
   ; ============================================
   ; TAB 1: MERGE VIDEO
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Merge Video")
+  AddGadgetItem(#PANEL_TABS, -1, "Merge Video", ImageID(#IMG_TAB_VIDEO))
   
   TextGadget(#PB_Any, #PAD, 10, 120, 20, "Video Folder:")
   StringGadget(#STR_FOLDER, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
@@ -793,7 +825,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   ; ============================================
   ; TAB 2: REDUCE SIZE
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Video Size")
+  AddGadgetItem(#PANEL_TABS, -1, "Video Size", ImageID(#IMG_TAB_VIDEO))
   
   TextGadget(#PB_Any, #PAD, 10, 120, 20, "Input Video:")
   StringGadget(#STR_INPUT_FILE, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
@@ -835,9 +867,75 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   TextGadget(#TXT_STATUS_REDUCE, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an MP4 video file.")
   
   ; ============================================
-  ; TAB 3: EXTRACT AUDIO
+  ; TAB 3: MERGE AUDIO
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Extract Audio")
+  AddGadgetItem(#PANEL_TABS, -1, "Merge Audio", ImageID(#IMG_TAB_AUDIO))
+  
+  TextGadget(#PB_Any, #PAD, 10, 50, 20, "Mode:")
+  ComboBoxGadget(#COMBO_MA_MODE, 60, 8, 145, 25)
+  AddGadgetItem(#COMBO_MA_MODE, -1, "Single File")
+  AddGadgetItem(#COMBO_MA_MODE, -1, "Folder (Batch)")
+  AddGadgetItem(#COMBO_MA_MODE, -1, "Multiple Files")
+  SetGadgetState(#COMBO_MA_MODE, 1)
+  
+  TextGadget(#PB_Any, #PAD, 40, 50, 20, "Input:")
+  StringGadget(#STR_MA_FOLDER, 60, 38, #CONTENT_W - 150, 25, "", #PB_String_ReadOnly)
+  ButtonGadget(#BTN_MA_BROWSE, #PAD + #CONTENT_W - 80, 38, 80, 25, "Browse...")
+  
+  ListIconGadget(#LIST_MA_FILES, #PAD, 70, #LIST_W, #CHK_Y - 110, "#", 40, #PB_ListIcon_FullRowSelect | #PB_ListIcon_GridLines)
+  AddGadgetColumn(#LIST_MA_FILES, 1, "File Name", #LIST_W - 180)
+  AddGadgetColumn(#LIST_MA_FILES, 2, "Size", 100)
+  
+  ; Arrow buttons (vertical center of list)
+  ButtonGadget(#BTN_MA_MOVE_UP, #ARROW_X, 70 + (#CHK_Y - 110) / 2 - 34, 30, 30, Chr($25B2))
+  ButtonGadget(#BTN_MA_MOVE_DOWN, #ARROW_X, 70 + (#CHK_Y - 110) / 2 + 4, 30, 30, Chr($25BC))
+  
+  ; Output Format & Bitrate (left side of toolbar)
+  TextGadget(#PB_Any, #PAD, #TB_Y + 4, 90, 20, "Output Format:")
+  ComboBoxGadget(#COMBO_MA_FORMAT, 105, #TB_Y, 155, 26)
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "MP3 (.mp3)")
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "OGG (.ogg)")
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "M4A (.m4a)")
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "WAV (.wav)")
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "FLAC (.flac)")
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "OPUS (.opus)")
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "AAC (.aac)")
+  AddGadgetItem(#COMBO_MA_FORMAT, -1, "WMA (.wma)")
+  SetGadgetState(#COMBO_MA_FORMAT, 0)
+  
+  TextGadget(#PB_Any, 275, #TB_Y + 4, 48, 20, "Bitrate:")
+  ComboBoxGadget(#COMBO_MA_BITRATE, 325, #TB_Y, 95, 26)
+  AddGadgetItem(#COMBO_MA_BITRATE, -1, "Auto")
+  AddGadgetItem(#COMBO_MA_BITRATE, -1, "128k")
+  AddGadgetItem(#COMBO_MA_BITRATE, -1, "192k")
+  AddGadgetItem(#COMBO_MA_BITRATE, -1, "256k")
+  AddGadgetItem(#COMBO_MA_BITRATE, -1, "320k")
+  SetGadgetState(#COMBO_MA_BITRATE, 2)
+  
+  ; Toolbar below list (right-aligned): Sort, Reload, Remove
+  ButtonGadget(#BTN_MA_REMOVE_ITEM, #TB_RIGHT - #TB_BTN_W, #TB_Y, #TB_BTN_W, #TB_BTN_H, Chr($274C))
+  SetGadgetColor(#BTN_MA_REMOVE_ITEM, #PB_Gadget_FrontColor, RGB(200, 60, 60))
+  
+  ButtonGadget(#BTN_MA_RELOAD_LIST, #TB_RIGHT - #TB_BTN_W * 2 - #TB_GAP, #TB_Y, #TB_BTN_W, #TB_BTN_H, Chr($21BB))
+  SetGadgetColor(#BTN_MA_RELOAD_LIST, #PB_Gadget_FrontColor, RGB(60, 160, 60))
+  
+  ButtonGadget(#BTN_MA_SORT_AZ, #TB_RIGHT - #TB_BTN_W * 3 - #TB_GAP * 2, #TB_Y, #TB_BTN_W, #TB_BTN_H, "A" + Chr($2193))
+  
+  ; --- Bottom-pinned ---
+  CheckBoxGadget(#CHK_CUSTOM_SAVE_MA, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
+  ButtonGadget(#BTN_MA_MERGE, #PAD, #BTN_Y, 140, #BH, "Start Merge")
+  DisableGadget(#BTN_MA_MERGE, #True)
+  ButtonGadget(#BTN_CANCEL_MA, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
+  HideGadget(#BTN_CANCEL_MA, #True)
+  ButtonGadget(#BTN_OPEN_FOLDER_MA, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
+  HideGadget(#BTN_OPEN_FOLDER_MA, #True)
+  ProgressBarGadget(#PROG_MA, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  TextGadget(#TXT_STATUS_MA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a folder or drop audio files.")
+  
+  ; ============================================
+  ; TAB 4: EXTRACT AUDIO
+  ; ============================================
+  AddGadgetItem(#PANEL_TABS, -1, "Extract Audio", ImageID(#IMG_TAB_AUDIO))
   
   TextGadget(#PB_Any, #PAD, 10, 120, 20, "Input Video:")
   StringGadget(#STR_AUDIO_INPUT, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
@@ -869,9 +967,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   TextGadget(#TXT_STATUS_AUDIO, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a video file to extract audio.")
   
   ; ============================================
-  ; TAB 4: AUDIO CONVERT
+  ; TAB 5: AUDIO CONVERT
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Audio Convert")
+  AddGadgetItem(#PANEL_TABS, -1, "Audio Convert", ImageID(#IMG_TAB_AUDIO))
   
   TextGadget(#PB_Any, #PAD, 10, 120, 20, "Input Audio:")
   StringGadget(#STR_AC_INPUT, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
@@ -943,9 +1041,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   TextGadget(#TXT_STATUS_AC, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an audio file.")
   
   ; ============================================
-  ; TAB 5: IMAGE CONVERT
+  ; TAB 6: IMAGE CONVERT
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Image Convert")
+  AddGadgetItem(#PANEL_TABS, -1, "Image Convert", ImageID(#IMG_TAB_IMAGE))
   
   TextGadget(#PB_Any, #PAD, 10, 50, 20, "Mode:")
   ComboBoxGadget(#COMBO_IMG_MODE, 60, 8, 145, 25)
@@ -988,49 +1086,60 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
   TextGadget(#TXT_STATUS_IMG, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select input and click Convert.")
   
   ; ============================================
-  ; TAB 6: IMAGE SIZE
+  ; TAB 7: IMAGE SIZE
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Image Size")
+  AddGadgetItem(#PANEL_TABS, -1, "Image Size", ImageID(#IMG_TAB_IMAGE))
   
-  TextGadget(#PB_Any, #PAD, 10, 80, 20, "Input Image:")
-  StringGadget(#STR_IMGSZ_INPUT, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_BROWSE_IMGSZ, #PAD + #CONTENT_W - 80, 30, 80, 25, "Browse...")
-  TextGadget(#TXT_IMGSZ_INFO, #PAD, 62, #CONTENT_W, 18, "")
+  TextGadget(#PB_Any, #PAD, 10, 50, 20, "Mode:")
+  ComboBoxGadget(#COMBO_IMGSZ_MODE, 60, 8, 145, 25)
+  AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Single File")
+  AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Folder (Batch)")
+  AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Multiple Files")
+  SetGadgetState(#COMBO_IMGSZ_MODE, 0)
+  
+  TextGadget(#PB_Any, #PAD, 40, 50, 20, "Input:")
+  StringGadget(#STR_IMGSZ_INPUT, 60, 38, #CONTENT_W - 150, 25, "", #PB_String_ReadOnly)
+  ButtonGadget(#BTN_BROWSE_IMGSZ, #PAD + #CONTENT_W - 80, 38, 80, 25, "Browse...")
+  TextGadget(#TXT_IMGSZ_INFO, #PAD, 66, #CONTENT_W, 18, "")
   
   ; Frame: Scale by Percentage
-  FrameGadget(#FRAME_IMGSZ_SLIDER, #PAD, 88, #CONTENT_W, 80, "Resize by Percentage")
-  CheckBoxGadget(#CHK_IMGSZ_SLIDER, 20, 108, 60, 20, "Enable")
+  FrameGadget(#FRAME_IMGSZ_SLIDER, #PAD, 86, #CONTENT_W, 68, "Resize by Percentage")
+  CheckBoxGadget(#CHK_IMGSZ_SLIDER, 20, 104, 60, 20, "Enable")
   SetGadgetState(#CHK_IMGSZ_SLIDER, #PB_Checkbox_Checked)
-  TextGadget(#TXT_IMGSZ_SCALE_LABEL, 88, 110, 45, 18, "Scale:")
-  TrackBarGadget(#TRACK_IMGSZ_SCALE, 135, 105, 300, 25, 5, 100)
+  TextGadget(#TXT_IMGSZ_SCALE_LABEL, 88, 106, 45, 18, "Scale:")
+  TrackBarGadget(#TRACK_IMGSZ_SCALE, 135, 101, 300, 25, 5, 100)
   SetGadgetState(#TRACK_IMGSZ_SCALE, 50)
-  TextGadget(#TXT_IMGSZ_ORIG, 20, 140, 280, 18, "Original: - x -")
-  TextGadget(#TXT_IMGSZ_NEW, 310, 140, 310, 18, "New: - x -")
+  TextGadget(#TXT_IMGSZ_ORIG, 20, 132, 280, 18, "Original: - x -")
+  TextGadget(#TXT_IMGSZ_NEW, 310, 132, 310, 18, "New: - x -")
   
   ; Frame: Manual Dimensions
-  FrameGadget(#FRAME_IMGSZ_MANUAL, #PAD, 176, #CONTENT_W, 60, "Manual Dimensions")
-  TextGadget(#TXT_IMGSZ_W_LABEL, 20, 198, 40, 18, "Width:")
-  StringGadget(#STR_IMGSZ_W, 62, 195, 70, 22, "0", #PB_String_Numeric)
-  TextGadget(#TXT_IMGSZ_X, 140, 198, 15, 18, "x")
-  TextGadget(#PB_Any, 160, 198, 45, 18, "Height:")
-  StringGadget(#STR_IMGSZ_H, 210, 195, 70, 22, "0", #PB_String_Numeric)
-  CheckBoxGadget(#CHK_IMGSZ_ASPECT, 300, 196, 200, 20, "Keep aspect ratio")
+  FrameGadget(#FRAME_IMGSZ_MANUAL, #PAD, 158, #CONTENT_W, 52, "Manual Dimensions")
+  TextGadget(#TXT_IMGSZ_W_LABEL, 20, 178, 40, 18, "Width:")
+  StringGadget(#STR_IMGSZ_W, 62, 175, 70, 22, "0", #PB_String_Numeric)
+  TextGadget(#TXT_IMGSZ_X, 140, 178, 15, 18, "x")
+  TextGadget(#PB_Any, 160, 178, 45, 18, "Height:")
+  StringGadget(#STR_IMGSZ_H, 210, 175, 70, 22, "0", #PB_String_Numeric)
+  CheckBoxGadget(#CHK_IMGSZ_ASPECT, 300, 176, 200, 20, "Keep aspect ratio")
   SetGadgetState(#CHK_IMGSZ_ASPECT, #PB_Checkbox_Checked)
   
-  ; Algorithm selection
-  TextGadget(#TXT_IMGSZ_ALGO_LABEL, #PAD, 248, 70, 20, "Algorithm:")
-  ComboBoxGadget(#COMBO_IMGSZ_ALGO, 85, 245, 350, 25)
+  ; Algorithm & Quality on one row
+  TextGadget(#TXT_IMGSZ_ALGO_LABEL, #PAD, 219, 62, 20, "Algorithm:")
+  ComboBoxGadget(#COMBO_IMGSZ_ALGO, 74, 216, 275, 25)
   AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Fast Bilinear  -  Fastest, lower quality")
   AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Bilinear  -  Fast, smooth results")
   AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Bicubic  -  Balanced speed and quality")
   AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Lanczos  -  Best quality, sharpest (slower)")
   SetGadgetState(#COMBO_IMGSZ_ALGO, 3)
   
-  ; Quality
-  TextGadget(#TXT_IMGSZ_QUALITY_LABEL, #PAD, 280, 60, 20, "Quality:")
-  TrackBarGadget(#TRACK_IMGSZ_QUALITY, 75, 277, 250, 25, 1, 100)
+  TextGadget(#TXT_IMGSZ_QUALITY_LABEL, 360, 219, 48, 20, "Quality:")
+  TrackBarGadget(#TRACK_IMGSZ_QUALITY, 410, 216, 165, 25, 1, 100)
   SetGadgetState(#TRACK_IMGSZ_QUALITY, 92)
-  TextGadget(#TXT_IMGSZ_QUALITY_VAL, 335, 280, 50, 20, "92%")
+  TextGadget(#TXT_IMGSZ_QUALITY_VAL, 580, 219, 42, 20, "92%")
+  
+  ListIconGadget(#LIST_IMGSZ_FILES, #PAD, 248, #CONTENT_W, #CHK_Y - 254, "#", 35, #PB_ListIcon_FullRowSelect | #PB_ListIcon_GridLines)
+  AddGadgetColumn(#LIST_IMGSZ_FILES, 1, "File Name", 260)
+  AddGadgetColumn(#LIST_IMGSZ_FILES, 2, "Size (Before -> After)", #CONTENT_W - 317)
+  HideGadget(#LIST_IMGSZ_FILES, #True)
   
   ; --- Bottom-pinned ---
   CheckBoxGadget(#CHK_CUSTOM_SAVE_IMGSZ, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
@@ -1087,12 +1196,15 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
                             LoadInputFile(droppedItem)
                         EndIf
                         
-                    Case 2 ; Extract Audio
+                    Case 2 ; Merge Audio
+                        HandleMergeAudioDrop(dropFiles)
+                        
+                    Case 3 ; Extract Audio
                         If FileSize(droppedItem) >= 0
                             LoadAudioInputFile(droppedItem)
                         EndIf
                         
-                   Case 3 ; Audio Convert (تب جدید)
+                   Case 4 ; Audio Convert
                       If FileSize(droppedItem) >= 0
                           gACInputPath = droppedItem
                           SetGadgetText(#STR_AC_INPUT, droppedItem)
@@ -1114,17 +1226,11 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
                           SetGadgetText(#TXT_STATUS_AC, "Ready. Adjust settings and click Convert.")
                       EndIf
                         
-                    Case 4 ; Image Convert (تغییر ایندکس از 3 به 4)
+                    Case 5 ; Image Convert
                         HandleImageDrop(dropFiles)
                         
-                    Case 5 ; Image Size (تغییر ایندکس از 4 به 5)
-                        If FileSize(droppedItem) >= 0
-                            gImgSzInputPath = droppedItem
-                            SetGadgetText(#STR_IMGSZ_INPUT, droppedItem)
-                            
-                            ; برای کامل شدن پروسه، می‌توانید وضعیت آنالیز عکس را هم اینجا اضافه کنید
-                            ; ProbeImageInfo(droppedItem)
-                        EndIf
+                    Case 6 ; Image Size
+                        HandleImgSzDrop(dropFiles)
                 EndSelect
             EndIf
       ; ---------------------------------------        
@@ -1200,6 +1306,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
           Case #BTN_OPEN_FOLDER_IMG : OpenFolder(gImgLastSavePath)
           
           ; --- Image Size ---
+          Case #COMBO_IMGSZ_MODE : OnImgSzModeChange()
           Case #BTN_BROWSE_IMGSZ : LoadImgSzInput()
           Case #TRACK_IMGSZ_SCALE : UpdateImgSzPreview()
           Case #TRACK_IMGSZ_QUALITY
@@ -1209,10 +1316,34 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
           Case #BTN_IMGSZ_RESIZE : DoImageResize()
           Case #BTN_OPEN_FOLDER_IMGSZ : OpenFolder(gImgSzLastSavePath)
           
+          ; --- Merge Audio ---
+          Case #COMBO_MA_MODE : OnMAModeChange()
+          Case #BTN_MA_BROWSE : LoadMAInput()
+          Case #BTN_MA_MERGE : DoMergeAudio()
+          Case #BTN_OPEN_FOLDER_MA : OpenFolder(gMALastSavePath)
+          Case #BTN_MA_MOVE_UP : MoveAudioItemUp()
+          Case #BTN_MA_MOVE_DOWN : MoveAudioItemDown()
+          Case #BTN_MA_REMOVE_ITEM : RemoveSelectedAudioItem()
+          Case #BTN_MA_RELOAD_LIST : ReloadAudioFolder()
+          Case #BTN_MA_SORT_AZ : DoAudioSortToggle()
+          Case #LIST_MA_FILES
+            If EventType() = #PB_EventType_LeftDoubleClick
+              PlaySelectedAudio()
+            EndIf
+          
         EndSelect
     EndSelect
   ForEver
 EndIf
+
+DataSection
+  IconVideo:
+  IncludeBinary "icons\video.png"
+  IconAudio:
+  IncludeBinary "icons\audio.png"
+  IconImage:
+  IncludeBinary "icons\image.png"
+EndDataSection
 
 
 
@@ -1220,13 +1351,13 @@ EndIf
 
     
 
-; IDE Options = PureBasic 6.20 (Windows - x64)
+; IDE Options = PureBasic 6.41 (Windows - x64)
 ; CursorPosition = 1087
 ; FirstLine = 1084
 ; Folding = ----
 ; EnableXP
 ; DPIAware
 ; UseIcon = icon.ico
-; Executable = _Alzara Visions.exe
+; Executable = Alzara Visions.exe
 ; IncludeVersionInfo
 ; VersionField0 = 1.0
