@@ -1,0 +1,1125 @@
+; ======================================================================
+; Module : FluentUI.pb
+; Purpose: Anti-aliased Fluent Light theme (VectorDrawing),
+;          Header, Sidebar, Rounded Cards, Buttons, CheckBoxes, Sliders, Tables
+; ======================================================================
+
+; --- Theme Colors (RGB for 2DDrawing, RGBA helper for VectorDrawing) ---
+Global gColCanvas       = RGB($F3, $F4, $F6)
+Global gColSurface      = RGB($FF, $FF, $FF)
+Global gColSidebar      = RGB($F8, $FA, $FC)
+Global gColSurfaceSub   = RGB($F8, $FA, $FC)
+Global gColSurfaceHover = RGB($F1, $F5, $F9)
+Global gColSurfaceAct   = RGB($EF, $F6, $FF)
+Global gColBorder       = RGB($E2, $E8, $F0)
+Global gColBorderStrong = RGB($CB, $D5, $E1)
+Global gColPrimary      = RGB($25, $63, $EB)
+Global gColPrimaryHover = RGB($1D, $4E, $D8)
+Global gColText         = RGB($0F, $17, $2A)
+Global gColTextMuted    = RGB($47, $55, $69)
+Global gColSuccess      = RGB($12, $88, $3E)
+Global gColDanger       = RGB($DC, $26, $26)
+Global gColDisabledBg   = RGB($E2, $E8, $F0)
+Global gColDisabledFg   = RGB($94, $A3, $B8)
+
+Procedure.q VCol(rgbCol, alpha = 255)
+  ProcedureReturn RGBA(Red(rgbCol), Green(rgbCol), Blue(rgbCol), alpha)
+EndProcedure
+
+Procedure AddRoundRectPath(x.d, y.d, w.d, h.d, r.d)
+  If r <= 0
+    AddPathBox(x, y, w, h)
+    ProcedureReturn
+  EndIf
+  If r > w / 2.0 : r = w / 2.0 : EndIf
+  If r > h / 2.0 : r = h / 2.0 : EndIf
+  MovePathCursor(x + r, y)
+  AddPathLine(x + w - r, y)
+  AddPathArc(x + w, y, x + w, y + r, r)
+  AddPathLine(x + w, y + h - r)
+  AddPathArc(x + w, y + h, x + w - r, y + h, r)
+  AddPathLine(x + r, y + h)
+  AddPathArc(x, y + h, x, y + h - r, r)
+  AddPathLine(x, y + r)
+  AddPathArc(x, y, x + r, y, r)
+  ClosePath()
+EndProcedure
+
+; --- Fonts ---
+Global gInterRegHandle  = 0
+Global gInterSemiHandle = 0
+Global gInterBoldHandle = 0
+Global gFontTitleLg = 0
+Global gFontTitleSm = 0
+Global gFontSection = 0
+Global gFontBody    = 0
+Global gFontBodySm  = 0
+Global gFontLabel   = 0
+Global gFontMono    = 0
+
+; --- Navigation State ---
+Global gActiveTab   = 0
+Global gHoverTab    = -1
+Global gHoverHdrBtn = -1 ; 0=Tools, 1=About, 2=Min, 3=Close
+
+Structure SidebarItem
+  label.s
+  section.s
+  iconId.i
+  iconActId.i
+  y.i
+  h.i
+EndStructure
+
+Global Dim gSideItems.SidebarItem(6)
+Global Dim gPageContainers.i(6)
+
+; --- Fluent Button Registry ---
+Structure FluentBtnInfo
+  text.s
+  variant.i ; 0=Primary, 1=Secondary, 2=DangerTextSecondary
+  parentBg.i
+  hovered.i
+  disabled.i
+EndStructure
+
+Global NewMap gFluentBtns.FluentBtnInfo()
+
+; --- Fluent CheckBox Registry ---
+Structure FluentCheckInfo
+  text.s
+  checked.i
+  parentBg.i
+  hovered.i
+  disabled.i
+EndStructure
+
+Global NewMap gFluentChecks.FluentCheckInfo()
+
+; --- Fluent Slider Registry ---
+Structure FluentSliderInfo
+  minVal.i
+  maxVal.i
+  value.i
+  parentBg.i
+  hovered.i
+  dragging.i
+EndStructure
+
+Global NewMap gFluentSliders.FluentSliderInfo()
+
+; --- Fluent Table Registry ---
+Structure FluentTableRow
+  col0.s
+  col1.s
+  col2.s
+EndStructure
+
+Structure FluentTableInfo
+  h0.s
+  h1.s
+  h2.s
+  w0.i
+  w2.i
+  selected.i
+  hoverRow.i
+  scrollOffset.i
+  rowHeight.i
+  headerHeight.i
+  List rows.FluentTableRow()
+EndStructure
+
+Global NewMap gFluentTables.FluentTableInfo()
+
+; --- Fluent Progress Registry ---
+Structure FluentProgInfo
+  value.i
+  parentBg.i
+EndStructure
+
+Global NewMap gFluentProgs.FluentProgInfo()
+
+Procedure InitFluentTheme()
+  Protected n1.l = 0, n2.l = 0, n3.l = 0
+  gInterRegHandle  = AddFontMemResourceEx_(?FontInterReg,  ?FontInterRegEnd  - ?FontInterReg,  0, @n1)
+  gInterSemiHandle = AddFontMemResourceEx_(?FontInterSemi, ?FontInterSemiEnd - ?FontInterSemi, 0, @n2)
+  gInterBoldHandle = AddFontMemResourceEx_(?FontInterBold, ?FontInterBoldEnd - ?FontInterBold, 0, @n3)
+  
+  gFontTitleLg = LoadFont(#PB_Any, "Inter", 13, #PB_Font_Bold)
+  gFontTitleSm = LoadFont(#PB_Any, "Inter", 10, #PB_Font_Bold)
+  gFontSection = LoadFont(#PB_Any, "Inter", 8, #PB_Font_Bold)
+  gFontBody    = LoadFont(#PB_Any, "Inter", 9)
+  gFontBodySm  = LoadFont(#PB_Any, "Inter", 8)
+  gFontLabel   = LoadFont(#PB_Any, "Inter", 9, #PB_Font_Bold)
+  gFontMono    = LoadFont(#PB_Any, "Consolas", 9)
+  
+  gSideItems(0)\label = "Merge Video"   : gSideItems(0)\section = "VIDEO" : gSideItems(0)\iconId = #IMG_NAV_0 : gSideItems(0)\iconActId = #IMG_NAV_0_ACT : gSideItems(0)\y = 34  : gSideItems(0)\h = 34
+  gSideItems(1)\label = "Video Size"    : gSideItems(1)\section = ""      : gSideItems(1)\iconId = #IMG_NAV_1 : gSideItems(1)\iconActId = #IMG_NAV_1_ACT : gSideItems(1)\y = 70  : gSideItems(1)\h = 34
+  gSideItems(2)\label = "Merge Audio"   : gSideItems(2)\section = "AUDIO" : gSideItems(2)\iconId = #IMG_NAV_2 : gSideItems(2)\iconActId = #IMG_NAV_2_ACT : gSideItems(2)\y = 140 : gSideItems(2)\h = 34
+  gSideItems(3)\label = "Extract Audio" : gSideItems(3)\section = ""      : gSideItems(3)\iconId = #IMG_NAV_3 : gSideItems(3)\iconActId = #IMG_NAV_3_ACT : gSideItems(3)\y = 176 : gSideItems(3)\h = 34
+  gSideItems(4)\label = "Audio Convert" : gSideItems(4)\section = ""      : gSideItems(4)\iconId = #IMG_NAV_4 : gSideItems(4)\iconActId = #IMG_NAV_4_ACT : gSideItems(4)\y = 212 : gSideItems(4)\h = 34
+  gSideItems(5)\label = "Image Convert" : gSideItems(5)\section = "IMAGE" : gSideItems(5)\iconId = #IMG_NAV_5 : gSideItems(5)\iconActId = #IMG_NAV_5_ACT : gSideItems(5)\y = 282 : gSideItems(5)\h = 34
+  gSideItems(6)\label = "Image Size"    : gSideItems(6)\section = ""      : gSideItems(6)\iconId = #IMG_NAV_6 : gSideItems(6)\iconActId = #IMG_NAV_6_ACT : gSideItems(6)\y = 318 : gSideItems(6)\h = 34
+EndProcedure
+
+; =====================================================================
+; Draw Top Header Bar (860 x 40) - VectorDrawing
+; =====================================================================
+Procedure DrawFluentHeader()
+  If Not IsGadget(#CANVAS_HEADER) : ProcedureReturn : EndIf
+  Protected w = GadgetWidth(#CANVAS_HEADER)
+  Protected h = GadgetHeight(#CANVAS_HEADER)
+  
+  If StartVectorDrawing(CanvasVectorOutput(#CANVAS_HEADER))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    VectorSourceColor(VCol(gColBorder))
+    AddPathBox(0, h - 1, w, 1)
+    FillPath()
+    AddPathBox(0, 0, w, 1)
+    FillPath()
+    
+    ; App Icon Badge
+    AddRoundRectPath(16, 8, 24, 24, 5)
+    VectorSourceColor(VCol(gColPrimary))
+    FillPath()
+    
+    ; Play triangle inside badge
+    MovePathCursor(25, 14)
+    AddPathLine(25, 26)
+    AddPathLine(34, 20)
+    ClosePath()
+    VectorSourceColor(RGBA(255, 255, 255, 255))
+    FillPath()
+    
+    ; Right buttons hover pills
+    If gHoverHdrBtn = 0
+      AddRoundRectPath(w - 246, 7, 82, 26, 5)
+      VectorSourceColor(VCol(gColSurfaceHover))
+      FillPath()
+    EndIf
+    If gHoverHdrBtn = 1
+      AddRoundRectPath(w - 158, 7, 60, 26, 5)
+      VectorSourceColor(VCol(gColSurfaceHover))
+      FillPath()
+    EndIf
+    
+    ; Divider before window controls
+    VectorSourceColor(VCol(gColBorder))
+    AddPathBox(w - 90, 10, 1, 20)
+    FillPath()
+    
+    ; Minimize button
+    If gHoverHdrBtn = 2
+      AddRoundRectPath(w - 82, 7, 32, 26, 5)
+      VectorSourceColor(VCol(gColSurfaceHover))
+      FillPath()
+    EndIf
+    VectorSourceColor(VCol(gColTextMuted))
+    AddPathBox(w - 72, 21, 12, 1.8)
+    FillPath()
+    
+    ; Close button
+    If gHoverHdrBtn = 3
+      AddRoundRectPath(w - 44, 7, 32, 26, 5)
+      VectorSourceColor(RGBA($FE, $E2, $E2, 255))
+      FillPath()
+      VectorSourceColor(VCol(gColDanger))
+    Else
+      VectorSourceColor(VCol(gColTextMuted))
+    EndIf
+    MovePathCursor(w - 33, 15) : AddPathLine(w - 23, 25)
+    MovePathCursor(w - 23, 15) : AddPathLine(w - 33, 25)
+    StrokePath(1.6)
+    
+    StopVectorDrawing()
+  EndIf
+  
+  If StartDrawing(CanvasOutput(#CANVAS_HEADER))
+    DrawingMode(#PB_2DDrawing_Transparent)
+    DrawingFont(FontID(gFontTitleSm))
+    DrawText(48, 12, #APP_TITLE, gColText)
+    
+    DrawingFont(FontID(gFontBodySm))
+    If gHoverHdrBtn = 0 : DrawText(w - 234, 13, "Tools (Log)", gColText) : Else : DrawText(w - 234, 13, "Tools (Log)", gColTextMuted) : EndIf
+    If gHoverHdrBtn = 1 : DrawText(w - 144, 13, "About", gColText) : Else : DrawText(w - 144, 13, "About", gColTextMuted) : EndIf
+    StopDrawing()
+  EndIf
+EndProcedure
+
+Procedure HandleHeaderEvent(evType)
+  Protected mx = GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseX)
+  Protected my = GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseY)
+  Protected w = GadgetWidth(#CANVAS_HEADER)
+  Protected newHover = -1
+  
+  If my >= 6 And my <= 34
+    If mx >= w - 246 And mx <= w - 164
+      newHover = 0
+    ElseIf mx >= w - 158 And mx <= w - 98
+      newHover = 1
+    ElseIf mx >= w - 82 And mx <= w - 50
+      newHover = 2
+    ElseIf mx >= w - 44 And mx <= w - 12
+      newHover = 3
+    EndIf
+  EndIf
+  
+  Select evType
+    Case #PB_EventType_MouseMove
+      If newHover <> gHoverHdrBtn
+        gHoverHdrBtn = newHover
+        DrawFluentHeader()
+      EndIf
+    Case #PB_EventType_MouseLeave
+      If gHoverHdrBtn <> -1
+        gHoverHdrBtn = -1
+        DrawFluentHeader()
+      EndIf
+    Case #PB_EventType_LeftButtonDown
+      If newHover = -1
+        ReleaseCapture_()
+        SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTCAPTION, 0)
+      EndIf
+    Case #PB_EventType_LeftClick
+      If newHover = 0
+        If FileSize(gLogFile) > 0
+          RunProgram("notepad.exe", gLogFile, "")
+        Else
+          MessageRequester("Log", "No log file found.")
+        EndIf
+      ElseIf newHover = 1
+        ShowAbout()
+      ElseIf newHover = 2
+        SetWindowState(#WIN_MAIN, #PB_Window_Minimize)
+      ElseIf newHover = 3
+        PostEvent(#PB_Event_CloseWindow)
+      EndIf
+  EndSelect
+EndProcedure
+
+; =====================================================================
+; Draw Left Sidebar (200 x 540) - VectorDrawing
+; =====================================================================
+Procedure DrawFluentSidebar()
+  If Not IsGadget(#CANVAS_SIDEBAR) : ProcedureReturn : EndIf
+  Protected w = GadgetWidth(#CANVAS_SIDEBAR)
+  Protected h = GadgetHeight(#CANVAS_SIDEBAR)
+  Protected i, txtCol, ic
+  
+  If StartVectorDrawing(CanvasVectorOutput(#CANVAS_SIDEBAR))
+    VectorSourceColor(VCol(gColSidebar))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    VectorSourceColor(VCol(gColBorder))
+    AddPathBox(w - 1, 0, 1, h)
+    FillPath()
+    
+    For i = 0 To 6
+      If i = gActiveTab
+        AddRoundRectPath(12, gSideItems(i)\y, w - 24, gSideItems(i)\h, 6)
+        VectorSourceColor(VCol(gColSurfaceAct))
+        FillPath()
+        AddRoundRectPath(12, gSideItems(i)\y + 7, 3, gSideItems(i)\h - 14, 1.5)
+        VectorSourceColor(VCol(gColPrimary))
+        FillPath()
+      ElseIf i = gHoverTab
+        AddRoundRectPath(12, gSideItems(i)\y, w - 24, gSideItems(i)\h, 6)
+        VectorSourceColor(VCol(gColSurfaceHover))
+        FillPath()
+      EndIf
+      
+      ic = gSideItems(i)\iconId
+      If i = gActiveTab : ic = gSideItems(i)\iconActId : EndIf
+      If IsImage(ic)
+        MovePathCursor(22, gSideItems(i)\y + 8)
+        DrawVectorImage(ImageID(ic), 255, 18, 18)
+      EndIf
+    Next
+    
+    StopVectorDrawing()
+  EndIf
+  
+  If StartDrawing(CanvasOutput(#CANVAS_SIDEBAR))
+    DrawingMode(#PB_2DDrawing_Transparent)
+    DrawingFont(FontID(gFontSection))
+    DrawText(20, 14, "VIDEO", gColTextMuted)
+    DrawText(20, 120, "AUDIO", gColTextMuted)
+    DrawText(20, 262, "IMAGE", gColTextMuted)
+    
+    For i = 0 To 6
+      If i = gActiveTab
+        txtCol = gColPrimary
+        DrawingFont(FontID(gFontLabel))
+      ElseIf i = gHoverTab
+        txtCol = gColText
+        DrawingFont(FontID(gFontBody))
+      Else
+        txtCol = gColTextMuted
+        DrawingFont(FontID(gFontBody))
+      EndIf
+      DrawText(48, gSideItems(i)\y + 9, gSideItems(i)\label, txtCol)
+    Next
+    StopDrawing()
+  EndIf
+EndProcedure
+
+Procedure SwitchTab(newTab)
+  If newTab < 0 Or newTab > 6 : ProcedureReturn : EndIf
+  If newTab = gActiveTab : ProcedureReturn : EndIf
+  If IsGadget(gPageContainers(gActiveTab))
+    HideGadget(gPageContainers(gActiveTab), #True)
+  EndIf
+  gActiveTab = newTab
+  If IsGadget(gPageContainers(gActiveTab))
+    HideGadget(gPageContainers(gActiveTab), #False)
+  EndIf
+  DrawFluentSidebar()
+EndProcedure
+
+Procedure HandleSidebarEvent(evType)
+  Protected mx = GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseX)
+  Protected my = GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseY)
+  Protected i, hit = -1
+  
+  If mx >= 12 And mx <= 188
+    For i = 0 To 6
+      If my >= gSideItems(i)\y And my <= gSideItems(i)\y + gSideItems(i)\h
+        hit = i : Break
+      EndIf
+    Next
+  EndIf
+  
+  Select evType
+    Case #PB_EventType_MouseMove
+      If hit <> gHoverTab
+        gHoverTab = hit
+        DrawFluentSidebar()
+      EndIf
+    Case #PB_EventType_MouseLeave
+      If gHoverTab <> -1
+        gHoverTab = -1
+        DrawFluentSidebar()
+      EndIf
+    Case #PB_EventType_LeftClick
+      If hit >= 0
+        SwitchTab(hit)
+      EndIf
+  EndSelect
+EndProcedure
+
+; =====================================================================
+; Card & Typography Helpers (Anti-aliased 8px rounded cards)
+; =====================================================================
+Procedure CreatePageHeader(x, y, title.s, subtitle.s)
+  Protected t1 = TextGadget(#PB_Any, x, y, 600, 24, title)
+  SetGadgetFont(t1, FontID(gFontTitleLg))
+  SetGadgetColor(t1, #PB_Gadget_BackColor, gColCanvas)
+  SetGadgetColor(t1, #PB_Gadget_FrontColor, gColText)
+  
+  Protected t2 = TextGadget(#PB_Any, x, y + 24, 600, 18, subtitle)
+  SetGadgetFont(t2, FontID(gFontBodySm))
+  SetGadgetColor(t2, #PB_Gadget_BackColor, gColCanvas)
+  SetGadgetColor(t2, #PB_Gadget_FrontColor, gColTextMuted)
+EndProcedure
+
+Procedure CreateCard(x, y, w, h)
+  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
+  DisableGadget(bg, #True)
+  If StartVectorDrawing(CanvasVectorOutput(bg))
+    VectorSourceColor(VCol(gColCanvas))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    AddRoundRectPath(0.5, 0.5, w - 1, h - 1, 8)
+    VectorSourceColor(VCol(gColSurface))
+    FillPath(#PB_Path_Preserve)
+    VectorSourceColor(VCol(gColBorder))
+    StrokePath(1)
+    StopVectorDrawing()
+  EndIf
+  Protected c = ContainerGadget(#PB_Any, x + 3, y + 3, w - 6, h - 6, #PB_Container_Borderless)
+  SetGadgetColor(c, #PB_Gadget_BackColor, gColSurface)
+  ProcedureReturn c
+EndProcedure
+
+; =====================================================================
+; Fluent Input (Rounded 6px #CBD5E1 border + Borderless StringGadget)
+; =====================================================================
+Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = -1)
+  If bgCol = -1 : bgCol = gColSurfaceSub : EndIf
+  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
+  DisableGadget(bg, #True)
+  If StartVectorDrawing(CanvasVectorOutput(bg))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    AddRoundRectPath(0.5, 0.5, w - 1, h - 1, 6)
+    VectorSourceColor(VCol(bgCol))
+    FillPath(#PB_Path_Preserve)
+    VectorSourceColor(VCol(gColBorderStrong))
+    StrokePath(1)
+    StopVectorDrawing()
+  EndIf
+  StringGadget(gadget, x + 8, y + 4, w - 16, h - 8, text, flags | #PB_String_BorderLess)
+  SetGadgetColor(gadget, #PB_Gadget_BackColor, bgCol)
+  SetGadgetColor(gadget, #PB_Gadget_FrontColor, gColText)
+  If flags & #PB_String_ReadOnly
+    SetGadgetFont(gadget, FontID(gFontMono))
+  Else
+    SetGadgetFont(gadget, FontID(gFontBody))
+  EndIf
+EndProcedure
+
+; =====================================================================
+; Fluent ComboBox (Rounded 6px #CBD5E1 border)
+; =====================================================================
+Procedure CreateFluentCombo(gadget, x, y, w, h)
+  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
+  DisableGadget(bg, #True)
+  If StartVectorDrawing(CanvasVectorOutput(bg))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    AddRoundRectPath(0.5, 0.5, w - 1, h - 1, 6)
+    VectorSourceColor(VCol(gColSurface))
+    FillPath(#PB_Path_Preserve)
+    VectorSourceColor(VCol(gColBorderStrong))
+    StrokePath(1)
+    StopVectorDrawing()
+  EndIf
+  Protected clip = ContainerGadget(#PB_Any, x + 2, y + 2, w - 4, h - 4, #PB_Container_Borderless)
+  ComboBoxGadget(gadget, -2, -2, w, h)
+  SetGadgetFont(gadget, FontID(gFontBody))
+  CloseGadgetList()
+EndProcedure
+
+; =====================================================================
+; Fluent Button (CanvasGadget + VectorDrawing anti-aliased)
+; =====================================================================
+Procedure DrawFluentButton(gadget)
+  If Not IsGadget(gadget) : ProcedureReturn : EndIf
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentBtns(), key) : ProcedureReturn : EndIf
+  
+  Protected w = GadgetWidth(gadget)
+  Protected h = GadgetHeight(gadget)
+  Protected bgCol, fgCol, borderCol = -1
+  
+  If gFluentBtns()\disabled
+    bgCol = gColDisabledBg
+    fgCol = gColDisabledFg
+  Else
+    Select gFluentBtns()\variant
+      Case 0 ; Primary
+        If gFluentBtns()\hovered : bgCol = gColPrimaryHover : Else : bgCol = gColPrimary : EndIf
+        fgCol = #White
+      Case 1 ; Secondary
+        If gFluentBtns()\hovered : bgCol = gColSurfaceHover : Else : bgCol = gColSurface : EndIf
+        fgCol = gColText
+        borderCol = gColBorderStrong
+      Case 2 ; Danger text on secondary
+        If gFluentBtns()\hovered : bgCol = RGB($FE, $F2, $F2) : Else : bgCol = gColSurface : EndIf
+        fgCol = gColDanger
+        borderCol = gColBorderStrong
+    EndSelect
+  EndIf
+  
+  If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gFluentBtns()\parentBg))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    If borderCol <> -1
+      AddRoundRectPath(0.5, 0.5, w - 1, h - 1, 6)
+      VectorSourceColor(VCol(bgCol))
+      FillPath(#PB_Path_Preserve)
+      VectorSourceColor(VCol(borderCol))
+      StrokePath(1)
+    Else
+      AddRoundRectPath(0, 0, w, h, 6)
+      VectorSourceColor(VCol(bgCol))
+      FillPath()
+    EndIf
+    
+    StopVectorDrawing()
+  EndIf
+  
+  If StartDrawing(CanvasOutput(gadget))
+    DrawingMode(#PB_2DDrawing_Transparent)
+    DrawingFont(FontID(gFontLabel))
+    Protected tw = TextWidth(gFluentBtns()\text)
+    Protected th = TextHeight(gFluentBtns()\text)
+    DrawText((w - tw) / 2, (h - th) / 2, gFluentBtns()\text, fgCol)
+    StopDrawing()
+  EndIf
+EndProcedure
+
+Procedure CreateFluentButton(gadget, x, y, w, h, text.s, variant = 0, parentBg = -1)
+  CanvasGadget(gadget, x, y, w, h)
+  Protected key.s = Str(gadget)
+  gFluentBtns(key)\text = text
+  gFluentBtns(key)\variant = variant
+  If parentBg = -1 : gFluentBtns(key)\parentBg = gColCanvas : Else : gFluentBtns(key)\parentBg = parentBg : EndIf
+  gFluentBtns(key)\hovered = #False
+  gFluentBtns(key)\disabled = #False
+  DrawFluentButton(gadget)
+EndProcedure
+
+Procedure SetFluentButtonDisabled(gadget, state)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentBtns(), key)
+    gFluentBtns(key)\disabled = Bool(state)
+    gFluentBtns(key)\hovered = #False
+    DisableGadget(gadget, state)
+    DrawFluentButton(gadget)
+  Else
+    DisableGadget(gadget, state)
+  EndIf
+EndProcedure
+
+Procedure HandleFluentButtonHover(gadget, evType)
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentBtns(), key) : ProcedureReturn : EndIf
+  If evType = #PB_EventType_MouseEnter And Not gFluentBtns(key)\hovered
+    gFluentBtns(key)\hovered = #True
+    DrawFluentButton(gadget)
+  ElseIf evType = #PB_EventType_MouseLeave And gFluentBtns(key)\hovered
+    gFluentBtns(key)\hovered = #False
+    DrawFluentButton(gadget)
+  EndIf
+EndProcedure
+
+; =====================================================================
+; Fluent CheckBox (CanvasGadget + VectorDrawing)
+; =====================================================================
+Procedure DrawFluentCheckBox(gadget)
+  If Not IsGadget(gadget) : ProcedureReturn : EndIf
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentChecks(), key) : ProcedureReturn : EndIf
+  
+  Protected w = GadgetWidth(gadget)
+  Protected h = GadgetHeight(gadget)
+  Protected cy.d = h / 2.0
+  Protected bx.d = 1.0, by.d = cy - 8.0
+  
+  If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gFluentChecks()\parentBg))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    If gFluentChecks()\disabled
+      AddRoundRectPath(bx + 0.5, by + 0.5, 15, 15, 4)
+      VectorSourceColor(VCol(gColDisabledBg))
+      FillPath(#PB_Path_Preserve)
+      VectorSourceColor(VCol(gColBorderStrong))
+      StrokePath(1)
+    ElseIf gFluentChecks()\checked
+      AddRoundRectPath(bx, by, 16, 16, 4)
+      VectorSourceColor(VCol(gColPrimary))
+      FillPath()
+      MovePathCursor(bx + 4, by + 8.5)
+      AddPathLine(bx + 7, by + 11.5)
+      AddPathLine(bx + 12.5, by + 5)
+      VectorSourceColor(RGBA(255, 255, 255, 255))
+      StrokePath(1.8)
+    Else
+      AddRoundRectPath(bx + 0.5, by + 0.5, 15, 15, 4)
+      VectorSourceColor(VCol(gColSurface))
+      FillPath(#PB_Path_Preserve)
+      If gFluentChecks()\hovered
+        VectorSourceColor(VCol(gColPrimary))
+      Else
+        VectorSourceColor(VCol(gColBorderStrong))
+      EndIf
+      StrokePath(1)
+    EndIf
+    
+    StopVectorDrawing()
+  EndIf
+  
+  If StartDrawing(CanvasOutput(gadget))
+    DrawingMode(#PB_2DDrawing_Transparent)
+    DrawingFont(FontID(gFontBody))
+    Protected fgCol = gColText
+    If gFluentChecks()\disabled : fgCol = gColDisabledFg : EndIf
+    Protected th = TextHeight(gFluentChecks()\text)
+    DrawText(24, (h - th) / 2, gFluentChecks()\text, fgCol)
+    StopDrawing()
+  EndIf
+EndProcedure
+
+Procedure CreateFluentCheckBox(gadget, x, y, w, h, text.s, parentBg = -1, checked = #False)
+  CanvasGadget(gadget, x, y, w, h)
+  Protected key.s = Str(gadget)
+  gFluentChecks(key)\text = text
+  gFluentChecks(key)\checked = Bool(checked)
+  If parentBg = -1 : gFluentChecks(key)\parentBg = gColCanvas : Else : gFluentChecks(key)\parentBg = parentBg : EndIf
+  gFluentChecks(key)\hovered = #False
+  gFluentChecks(key)\disabled = #False
+  DrawFluentCheckBox(gadget)
+EndProcedure
+
+Procedure SetFluentCheckDisabled(gadget, state)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentChecks(), key)
+    gFluentChecks(key)\disabled = Bool(state)
+    gFluentChecks(key)\hovered = #False
+    DisableGadget(gadget, state)
+    DrawFluentCheckBox(gadget)
+  Else
+    DisableGadget(gadget, state)
+  EndIf
+EndProcedure
+
+Procedure HandleFluentCheckEvent(gadget, evType)
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentChecks(), key) : ProcedureReturn #False : EndIf
+  If gFluentChecks(key)\disabled : ProcedureReturn #False : EndIf
+  Select evType
+    Case #PB_EventType_MouseEnter
+      gFluentChecks(key)\hovered = #True
+      DrawFluentCheckBox(gadget)
+    Case #PB_EventType_MouseLeave
+      gFluentChecks(key)\hovered = #False
+      DrawFluentCheckBox(gadget)
+    Case #PB_EventType_LeftClick
+      gFluentChecks(key)\checked = Bool(Not gFluentChecks(key)\checked)
+      DrawFluentCheckBox(gadget)
+      ProcedureReturn #True
+  EndSelect
+  ProcedureReturn #False
+EndProcedure
+
+; =====================================================================
+; Fluent Slider (CanvasGadget + VectorDrawing)
+; =====================================================================
+Procedure DrawFluentSlider(gadget)
+  If Not IsGadget(gadget) : ProcedureReturn : EndIf
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentSliders(), key) : ProcedureReturn : EndIf
+  
+  Protected w = GadgetWidth(gadget)
+  Protected h = GadgetHeight(gadget)
+  Protected cy.d = h / 2.0
+  Protected padX.d = 8.0
+  Protected trackW.d = w - padX * 2.0
+  Protected minV = gFluentSliders()\minVal
+  Protected maxV = gFluentSliders()\maxVal
+  Protected val  = gFluentSliders()\value
+  Protected ratio.d = 0.0
+  If maxV > minV : ratio = (val - minV) * 1.0 / (maxV - minV) : EndIf
+  If ratio < 0.0 : ratio = 0.0 : EndIf
+  If ratio > 1.0 : ratio = 1.0 : EndIf
+  Protected tx.d = padX + ratio * trackW
+  
+  If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gFluentSliders()\parentBg))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    ; Inactive track
+    AddRoundRectPath(padX, cy - 2, trackW, 4, 2)
+    VectorSourceColor(VCol(gColBorder))
+    FillPath()
+    
+    ; Active track
+    If tx > padX
+      AddRoundRectPath(padX, cy - 2, tx - padX, 4, 2)
+      VectorSourceColor(VCol(gColPrimary))
+      FillPath()
+    EndIf
+    
+    ; Thumb outer white ring
+    AddPathCircle(tx, cy, 7.5)
+    VectorSourceColor(VCol(gColSurface))
+    FillPath()
+    
+    ; Thumb inner blue dot
+    AddPathCircle(tx, cy, 5.5)
+    If gFluentSliders()\hovered Or gFluentSliders()\dragging
+      VectorSourceColor(VCol(gColPrimaryHover))
+    Else
+      VectorSourceColor(VCol(gColPrimary))
+    EndIf
+    FillPath()
+    
+    StopVectorDrawing()
+  EndIf
+EndProcedure
+
+Procedure CreateFluentSlider(gadget, x, y, w, h, minVal, maxVal, value, parentBg = -1)
+  CanvasGadget(gadget, x, y, w, h)
+  Protected key.s = Str(gadget)
+  gFluentSliders(key)\minVal = minVal
+  gFluentSliders(key)\maxVal = maxVal
+  gFluentSliders(key)\value = value
+  If parentBg = -1 : gFluentSliders(key)\parentBg = gColCanvas : Else : gFluentSliders(key)\parentBg = parentBg : EndIf
+  gFluentSliders(key)\hovered = #False
+  gFluentSliders(key)\dragging = #False
+  DrawFluentSlider(gadget)
+EndProcedure
+
+Procedure HandleFluentSliderEvent(gadget, evType)
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentSliders(), key) : ProcedureReturn #False : EndIf
+  Protected w = GadgetWidth(gadget)
+  Protected padX.d = 8.0
+  Protected trackW.d = w - padX * 2.0
+  Protected mx, ratio.d, newVal
+  
+  Select evType
+    Case #PB_EventType_MouseEnter
+      gFluentSliders(key)\hovered = #True
+      DrawFluentSlider(gadget)
+    Case #PB_EventType_MouseLeave
+      gFluentSliders(key)\hovered = #False
+      gFluentSliders(key)\dragging = #False
+      DrawFluentSlider(gadget)
+    Case #PB_EventType_LeftButtonDown
+      gFluentSliders(key)\dragging = #True
+      mx = GetGadgetAttribute(gadget, #PB_Canvas_MouseX)
+      ratio = (mx - padX) / trackW
+      If ratio < 0.0 : ratio = 0.0 : EndIf
+      If ratio > 1.0 : ratio = 1.0 : EndIf
+      newVal = gFluentSliders(key)\minVal + Int(Round(ratio * (gFluentSliders()\maxVal - gFluentSliders()\minVal), #PB_Round_Nearest))
+      If newVal <> gFluentSliders(key)\value
+        gFluentSliders(key)\value = newVal
+        DrawFluentSlider(gadget)
+        ProcedureReturn #True
+      EndIf
+      DrawFluentSlider(gadget)
+    Case #PB_EventType_MouseMove
+      If gFluentSliders(key)\dragging
+        mx = GetGadgetAttribute(gadget, #PB_Canvas_MouseX)
+        ratio = (mx - padX) / trackW
+        If ratio < 0.0 : ratio = 0.0 : EndIf
+        If ratio > 1.0 : ratio = 1.0 : EndIf
+        newVal = gFluentSliders(key)\minVal + Int(Round(ratio * (gFluentSliders(key)\maxVal - gFluentSliders(key)\minVal), #PB_Round_Nearest))
+        If newVal <> gFluentSliders(key)\value
+          gFluentSliders(key)\value = newVal
+          DrawFluentSlider(gadget)
+          ProcedureReturn #True
+        EndIf
+      EndIf
+    Case #PB_EventType_LeftButtonUp
+      gFluentSliders(key)\dragging = #False
+      DrawFluentSlider(gadget)
+  EndSelect
+  ProcedureReturn #False
+EndProcedure
+
+; =====================================================================
+; Fluent Table (CanvasGadget + VectorDrawing, Stitch Pixel-Perfect)
+; =====================================================================
+Procedure DrawFluentTable(gadget)
+  If Not IsGadget(gadget) : ProcedureReturn : EndIf
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentTables(), key) : ProcedureReturn : EndIf
+  
+  Protected w = GadgetWidth(gadget)
+  Protected h = GadgetHeight(gadget)
+  Protected hdrH = gFluentTables()\headerHeight
+  Protected rowH = gFluentTables()\rowHeight
+  Protected w0 = gFluentTables()\w0
+  Protected w2 = gFluentTables()\w2
+  Protected w1 = w - w0 - w2 - 12
+  Protected totalRows = ListSize(gFluentTables()\rows())
+  Protected visibleRows = (h - hdrH - 2) / rowH
+  Protected idx = 0, y.d, rowBg, idxCol, idxStr.s
+  
+  If gFluentTables()\scrollOffset < 0 : gFluentTables()\scrollOffset = 0 : EndIf
+  If totalRows > visibleRows And gFluentTables()\scrollOffset > totalRows - visibleRows
+    gFluentTables()\scrollOffset = totalRows - visibleRows
+  EndIf
+  If totalRows <= visibleRows : gFluentTables()\scrollOffset = 0 : EndIf
+  
+  If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    ; Header bar
+    AddRoundRectPath(0.5, 0.5, w - 1, hdrH, 6)
+    VectorSourceColor(VCol(gColSurfaceSub))
+    FillPath()
+    
+    ; Header divider
+    VectorSourceColor(VCol(gColBorder))
+    AddPathBox(1, hdrH, w - 2, 1)
+    FillPath()
+    
+    ; Rows backgrounds
+    y = hdrH + 1
+    ForEach gFluentTables()\rows()
+      If idx >= gFluentTables()\scrollOffset And y + rowH <= h - 1
+        If idx = gFluentTables()\selected
+          rowBg = gColSurfaceAct
+        ElseIf idx = gFluentTables()\hoverRow
+          rowBg = gColSurfaceHover
+        ElseIf idx % 2 = 1
+          rowBg = gColSurfaceSub
+        Else
+          rowBg = gColSurface
+        EndIf
+        
+        VectorSourceColor(VCol(rowBg))
+        AddPathBox(1, y, w - 2, rowH)
+        FillPath()
+        
+        VectorSourceColor(VCol(gColBorder))
+        AddPathBox(1, y + rowH - 1, w - 2, 1)
+        FillPath()
+        
+        y + rowH
+      EndIf
+      idx + 1
+    Next
+    
+    ; Scrollbar indicator if needed
+    If totalRows > visibleRows
+      Protected sbH.d = (h - hdrH - 8) * (visibleRows * 1.0 / totalRows)
+      If sbH < 20 : sbH = 20 : EndIf
+      Protected sbY.d = hdrH + 4 + ((h - hdrH - 8 - sbH) * gFluentTables()\scrollOffset / (totalRows - visibleRows))
+      AddRoundRectPath(w - 6, sbY, 4, sbH, 2)
+      VectorSourceColor(VCol(gColBorderStrong))
+      FillPath()
+    EndIf
+    
+    ; Outer rounded border
+    AddRoundRectPath(0.5, 0.5, w - 1, h - 1, 6)
+    VectorSourceColor(VCol(gColBorder))
+    StrokePath(1)
+    
+    StopVectorDrawing()
+  EndIf
+  
+  If StartDrawing(CanvasOutput(gadget))
+    DrawingMode(#PB_2DDrawing_Transparent)
+    DrawingFont(FontID(gFontBodySm))
+    DrawText(12, (hdrH - 14) / 2, gFluentTables()\h0, gColTextMuted)
+    DrawText(12 + w0, (hdrH - 14) / 2, gFluentTables()\h1, gColTextMuted)
+    Protected h2w = TextWidth(gFluentTables()\h2)
+    DrawText(w - 14 - h2w, (hdrH - 14) / 2, gFluentTables()\h2, gColTextMuted)
+    
+    idx = 0
+    y = hdrH + 1
+    ForEach gFluentTables()\rows()
+      If idx >= gFluentTables()\scrollOffset And y + rowH <= h - 1
+        If idx = gFluentTables()\selected : idxCol = gColPrimary : Else : idxCol = gColTextMuted : EndIf
+        idxStr = gFluentTables()\rows()\col0
+        If Len(idxStr) = 1 : idxStr = "0" + idxStr : EndIf
+        DrawingFont(FontID(gFontMono))
+        DrawText(12, y + (rowH - 14) / 2, idxStr, idxCol)
+        
+        DrawingFont(FontID(gFontBody))
+        DrawText(12 + w0, y + (rowH - 15) / 2, gFluentTables()\rows()\col1, gColText)
+        
+        DrawingFont(FontID(gFontMono))
+        Protected c2w = TextWidth(gFluentTables()\rows()\col2)
+        DrawText(w - 14 - c2w, y + (rowH - 14) / 2, gFluentTables()\rows()\col2, gColTextMuted)
+        
+        y + rowH
+      EndIf
+      idx + 1
+    Next
+    StopDrawing()
+  EndIf
+EndProcedure
+
+Procedure CreateFluentTable(gadget, x, y, w, h, h0.s, w0, h1.s, h2.s, w2)
+  CanvasGadget(gadget, x, y, w, h)
+  Protected key.s = Str(gadget)
+  gFluentTables(key)\h0 = h0
+  gFluentTables(key)\h1 = h1
+  gFluentTables(key)\h2 = h2
+  gFluentTables(key)\w0 = w0
+  gFluentTables(key)\w2 = w2
+  gFluentTables(key)\selected = -1
+  gFluentTables(key)\hoverRow = -1
+  gFluentTables(key)\scrollOffset = 0
+  gFluentTables(key)\rowHeight = 32
+  gFluentTables(key)\headerHeight = 30
+  DrawFluentTable(gadget)
+EndProcedure
+
+Procedure FluentTableClear(gadget)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentTables(), key)
+    ClearList(gFluentTables()\rows())
+    gFluentTables()\selected = -1
+    gFluentTables()\hoverRow = -1
+    gFluentTables()\scrollOffset = 0
+    DrawFluentTable(gadget)
+  EndIf
+EndProcedure
+
+Procedure FluentTableAddRow(gadget, col0.s, col1.s, col2.s)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentTables(), key)
+    LastElement(gFluentTables()\rows())
+    AddElement(gFluentTables()\rows())
+    gFluentTables()\rows()\col0 = col0
+    gFluentTables()\rows()\col1 = col1
+    gFluentTables()\rows()\col2 = col2
+  EndIf
+EndProcedure
+
+Procedure FluentTableSetCell(gadget, rowIdx, colIdx, text.s)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentTables(), key)
+    If rowIdx >= 0 And rowIdx < ListSize(gFluentTables()\rows())
+      SelectElement(gFluentTables()\rows(), rowIdx)
+      Select colIdx
+        Case 0 : gFluentTables()\rows()\col0 = text
+        Case 1 : gFluentTables()\rows()\col1 = text
+        Case 2 : gFluentTables()\rows()\col2 = text
+      EndSelect
+      DrawFluentTable(gadget)
+    EndIf
+  EndIf
+EndProcedure
+
+Procedure FluentTableGetSelected(gadget)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentTables(), key)
+    ProcedureReturn gFluentTables()\selected
+  EndIf
+  ProcedureReturn -1
+EndProcedure
+
+Procedure FluentTableSetSelected(gadget, rowIdx)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentTables(), key)
+    Protected total = ListSize(gFluentTables()\rows())
+    If rowIdx >= 0 And rowIdx < total
+      gFluentTables()\selected = rowIdx
+      Protected visibleRows = (GadgetHeight(gadget) - gFluentTables()\headerHeight - 2) / gFluentTables()\rowHeight
+      If rowIdx < gFluentTables()\scrollOffset
+        gFluentTables()\scrollOffset = rowIdx
+      ElseIf rowIdx >= gFluentTables()\scrollOffset + visibleRows
+        gFluentTables()\scrollOffset = rowIdx - visibleRows + 1
+      EndIf
+    Else
+      gFluentTables()\selected = -1
+    EndIf
+    DrawFluentTable(gadget)
+  EndIf
+EndProcedure
+
+Procedure HandleFluentTableEvent(gadget, evType)
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentTables(), key) : ProcedureReturn : EndIf
+  Protected my = GetGadgetAttribute(gadget, #PB_Canvas_MouseY)
+  Protected hdrH = gFluentTables()\headerHeight
+  Protected rowH = gFluentTables()\rowHeight
+  Protected total = ListSize(gFluentTables()\rows())
+  Protected hit = -1
+  
+  If my > hdrH
+    hit = gFluentTables()\scrollOffset + (my - hdrH - 1) / rowH
+    If hit < 0 Or hit >= total : hit = -1 : EndIf
+  EndIf
+  
+  Select evType
+    Case #PB_EventType_MouseMove
+      If hit <> gFluentTables()\hoverRow
+        gFluentTables()\hoverRow = hit
+        DrawFluentTable(gadget)
+      EndIf
+    Case #PB_EventType_MouseLeave
+      If gFluentTables()\hoverRow <> -1
+        gFluentTables()\hoverRow = -1
+        DrawFluentTable(gadget)
+      EndIf
+    Case #PB_EventType_LeftClick
+      If hit >= 0
+        gFluentTables()\selected = hit
+        DrawFluentTable(gadget)
+      EndIf
+    Case #PB_EventType_MouseWheel
+      Protected delta = GetGadgetAttribute(gadget, #PB_Canvas_WheelDelta)
+      gFluentTables()\scrollOffset - delta
+      DrawFluentTable(gadget)
+  EndSelect
+EndProcedure
+
+; =====================================================================
+; Fluent Progress Bar (Slim 6px pill: #E2E8F0 track, #2563EB fill)
+; =====================================================================
+Procedure DrawFluentProgress(gadget)
+  If Not IsGadget(gadget) : ProcedureReturn : EndIf
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentProgs(), key) : ProcedureReturn : EndIf
+  
+  Protected w = GadgetWidth(gadget)
+  Protected h = GadgetHeight(gadget)
+  Protected val = gFluentProgs()\value
+  If val < 0 : val = 0 : EndIf
+  If val > 100 : val = 100 : EndIf
+  Protected fillW.d = (w * val) / 100.0
+  
+  If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gFluentProgs()\parentBg))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    AddRoundRectPath(0, 0, w, h, h / 2.0)
+    VectorSourceColor(VCol(gColBorder))
+    FillPath()
+    
+    If fillW > 0
+      If fillW < h : fillW = h : EndIf
+      AddRoundRectPath(0, 0, fillW, h, h / 2.0)
+      VectorSourceColor(VCol(gColPrimary))
+      FillPath()
+    EndIf
+    StopVectorDrawing()
+  EndIf
+EndProcedure
+
+Procedure CreateFluentProgress(gadget, x, y, w, h, parentBg = -1)
+  CanvasGadget(gadget, x, y, w, h)
+  Protected key.s = Str(gadget)
+  gFluentProgs(key)\value = 0
+  If parentBg = -1 : gFluentProgs(key)\parentBg = gColCanvas : Else : gFluentProgs(key)\parentBg = parentBg : EndIf
+  DrawFluentProgress(gadget)
+EndProcedure
+
+; =====================================================================
+; Unified State Getters/Setters for Fluent CheckBoxes, Sliders & Progress
+; =====================================================================
+Procedure GetFluentState(gadget)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentChecks(), key)
+    If gFluentChecks()\checked : ProcedureReturn #PB_Checkbox_Checked : Else : ProcedureReturn #PB_Checkbox_Unchecked : EndIf
+  ElseIf FindMapElement(gFluentSliders(), key)
+    ProcedureReturn gFluentSliders()\value
+  ElseIf FindMapElement(gFluentProgs(), key)
+    ProcedureReturn gFluentProgs()\value
+  EndIf
+  ProcedureReturn GetGadgetState(gadget)
+EndProcedure
+
+Procedure SetFluentState(gadget, val)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentChecks(), key)
+    gFluentChecks()\checked = Bool(val = #PB_Checkbox_Checked Or val = 1)
+    DrawFluentCheckBox(gadget)
+  ElseIf FindMapElement(gFluentSliders(), key)
+    If val < gFluentSliders()\minVal : val = gFluentSliders()\minVal : EndIf
+    If val > gFluentSliders()\maxVal : val = gFluentSliders()\maxVal : EndIf
+    gFluentSliders()\value = val
+    DrawFluentSlider(gadget)
+  ElseIf FindMapElement(gFluentProgs(), key)
+    If val < 0 : val = 0 : EndIf
+    If val > 100 : val = 100 : EndIf
+    gFluentProgs()\value = val
+    DrawFluentProgress(gadget)
+  Else
+    SetGadgetState(gadget, val)
+  EndIf
+EndProcedure

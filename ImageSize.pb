@@ -36,11 +36,12 @@ EndProcedure
 
 Procedure PopulateImgSzFileList()
   Protected i, fSize.q
-  ClearGadgetItems(#LIST_IMGSZ_FILES)
+  FluentTableClear(#LIST_IMGSZ_FILES)
   For i = 0 To gImgSzFileCount - 1
     fSize = FileSize(gImgSzFiles(i))
-    AddGadgetItem(#LIST_IMGSZ_FILES, -1, Str(i + 1) + Chr(10) + GetFilePart(gImgSzFiles(i)) + Chr(10) + FormatFileSize(fSize))
+    FluentTableAddRow(#LIST_IMGSZ_FILES, Str(i + 1), GetFilePart(gImgSzFiles(i)), FormatFileSize(fSize))
   Next
+  DrawFluentTable(#LIST_IMGSZ_FILES)
 EndProcedure
 
 Procedure ScanImgSzFolder(folder.s)
@@ -214,13 +215,13 @@ EndProcedure
 
 Procedure UpdateImgSzPreview()
   If gImgSzWidth > 0 And gImgSzHeight > 0
-    Protected pct = GetGadgetState(#TRACK_IMGSZ_SCALE)
+    Protected pct = GetFluentState(#TRACK_IMGSZ_SCALE)
     Protected newW = MakeEven(Round(gImgSzWidth * pct / 100.0, #PB_Round_Nearest))
     Protected newH = MakeEven(Round(gImgSzHeight * pct / 100.0, #PB_Round_Nearest))
     If newW < 2 : newW = 2 : EndIf
     If newH < 2 : newH = 2 : EndIf
     SetGadgetText(#TXT_IMGSZ_NEW, "New: " + Str(newW) + " x " + Str(newH) + " (" + Str(pct) + "%)")
-    If GetGadgetState(#CHK_IMGSZ_ASPECT) = #PB_Checkbox_Checked
+    If GetFluentState(#CHK_IMGSZ_ASPECT) = #PB_Checkbox_Checked
       SetGadgetText(#STR_IMGSZ_W, Str(newW))
       SetGadgetText(#STR_IMGSZ_H, Str(newH))
     EndIf
@@ -231,7 +232,7 @@ Procedure UpdateImgSzFromWidth()
   If gImgSzWidth > 0 And gImgSzHeight > 0
     Protected newW = Val(GetGadgetText(#STR_IMGSZ_W))
     If newW < 2 : newW = 2 : EndIf
-    If GetGadgetState(#CHK_IMGSZ_ASPECT) = #PB_Checkbox_Checked
+    If GetFluentState(#CHK_IMGSZ_ASPECT) = #PB_Checkbox_Checked
       Protected ratio.d = gImgSzHeight * 1.0 / gImgSzWidth
       Protected newH = MakeEven(Round(newW * ratio, #PB_Round_Nearest))
       If newH < 2 : newH = 2 : EndIf
@@ -244,7 +245,7 @@ Procedure UpdateImgSzFromHeight()
   If gImgSzWidth > 0 And gImgSzHeight > 0
     Protected newH = Val(GetGadgetText(#STR_IMGSZ_H))
     If newH < 2 : newH = 2 : EndIf
-    If GetGadgetState(#CHK_IMGSZ_ASPECT) = #PB_Checkbox_Checked
+    If GetFluentState(#CHK_IMGSZ_ASPECT) = #PB_Checkbox_Checked
       Protected ratio.d = gImgSzWidth * 1.0 / gImgSzHeight
       Protected newW = MakeEven(Round(newH * ratio, #PB_Round_Nearest))
       If newW < 2 : newW = 2 : EndIf
@@ -257,14 +258,14 @@ Procedure LoadImgSzSingleFile(path.s)
   Protected info.s
   SetGadgetState(#COMBO_IMGSZ_MODE, 0)
   HideGadget(#LIST_IMGSZ_FILES, #True)
-  ClearGadgetItems(#LIST_IMGSZ_FILES)
+  FluentTableClear(#LIST_IMGSZ_FILES)
   gImgSzInputPath = path
   gImgSzFolderPath = ""
   gImgSzFileCount = 0
   ReDim gImgSzFiles(0)
   SetGadgetText(#STR_IMGSZ_INPUT, path)
   SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_IMGSZ, 0)
+  SetFluentState(#PROG_IMGSZ, 0)
   HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
   SetGadgetText(#TXT_STATUS_IMGSZ, "Analyzing...")
   SetGadgetText(#TXT_IMGSZ_INFO, "Analyzing...")
@@ -279,7 +280,7 @@ Procedure LoadImgSzSingleFile(path.s)
   If gImgSzIsHEIC : info + " (HEIC)" : EndIf
   SetGadgetText(#TXT_IMGSZ_INFO, info)
   SetGadgetText(#TXT_IMGSZ_ORIG, "Original: " + Str(gImgSzWidth) + " x " + Str(gImgSzHeight))
-  SetGadgetState(#TRACK_IMGSZ_SCALE, 50)
+  SetFluentState(#TRACK_IMGSZ_SCALE, 50)
   SetGadgetText(#STR_IMGSZ_W, Str(gImgSzWidth))
   SetGadgetText(#STR_IMGSZ_H, Str(gImgSzHeight))
   UpdateImgSzPreview()
@@ -291,7 +292,7 @@ Procedure ApplyImgSzMultiSelection()
   HideGadget(#LIST_IMGSZ_FILES, #False)
   PopulateImgSzFileList()
   SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_IMGSZ, 0)
+  SetFluentState(#PROG_IMGSZ, 0)
   HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
   
   If gImgSzFileCount > 0
@@ -394,10 +395,10 @@ Procedure OnImgSzModeChange()
   SetGadgetText(#STR_IMGSZ_W, "0")
   SetGadgetText(#STR_IMGSZ_H, "0")
   SetGadgetText(#TXT_STATUS_IMGSZ, "Ready. Select input and click Resize.")
-  SetGadgetState(#PROG_IMGSZ, 0)
+  SetFluentState(#PROG_IMGSZ, 0)
   DisableGadget(#BTN_IMGSZ_RESIZE, #True)
   HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
-  ClearGadgetItems(#LIST_IMGSZ_FILES)
+  FluentTableClear(#LIST_IMGSZ_FILES)
   If GetGadgetState(#COMBO_IMGSZ_MODE) = 0
     HideGadget(#LIST_IMGSZ_FILES, #True)
   Else
@@ -467,7 +468,7 @@ Procedure ResizeSingleImage(inputFile.s, savePath.s, newW, newH, algo.s, quality
     WriteLog("HEIC detected - two-pass method")
     If showStatus
       SetGadgetText(#TXT_STATUS_IMGSZ, "Step 1/2: Decoding HEIC...")
-      SetGadgetState(#PROG_IMGSZ, 20)
+      SetFluentState(#PROG_IMGSZ, 20)
     EndIf
     
     If FileSize(tempJpg) >= 0 : DeleteFile(tempJpg) : EndIf
@@ -506,7 +507,7 @@ Procedure ResizeSingleImage(inputFile.s, savePath.s, newW, newH, algo.s, quality
     Else
       SetGadgetText(#TXT_STATUS_IMGSZ, "Resizing...")
     EndIf
-    SetGadgetState(#PROG_IMGSZ, 60)
+    SetFluentState(#PROG_IMGSZ, 60)
   EndIf
   If FileSize(errFile) >= 0 : DeleteFile(errFile) : EndIf
   
@@ -565,11 +566,11 @@ Procedure DoImageResize()
   Protected inputFile.s, outputFile.s, baseName.s, baseFolder.s, targetDir.s
   Protected itemW, itemH, itemIsHEIC, inExt.s, progressPct
   
-  quality = GetGadgetState(#TRACK_IMGSZ_QUALITY)
+  quality = GetFluentState(#TRACK_IMGSZ_QUALITY)
   algoIdx = GetGadgetState(#COMBO_IMGSZ_ALGO)
   algo = GetScaleAlgorithm(algoIdx)
-  useSlider = Bool(GetGadgetState(#CHK_IMGSZ_SLIDER) = #PB_Checkbox_Checked)
-  pct = GetGadgetState(#TRACK_IMGSZ_SCALE)
+  useSlider = Bool(GetFluentState(#CHK_IMGSZ_SLIDER) = #PB_Checkbox_Checked)
+  pct = GetFluentState(#TRACK_IMGSZ_SCALE)
   
   If mode = 0
     ; --- Single File Mode ---
@@ -602,7 +603,7 @@ Procedure DoImageResize()
     baseName = GetFilePart(gImgSzInputPath, #PB_FileSystem_NoExtension)
     baseFolder = GetPathPart(gImgSzInputPath)
     
-    If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_IMGSZ) = #PB_Checkbox_Checked)
+    If Bool(GetFluentState(#CHK_CUSTOM_SAVE_IMGSZ) = #PB_Checkbox_Checked)
       savePath = SaveFileRequester("Save Resized Image As...", baseFolder + baseName + "_resized." + ext, UCase(ext) + " (*." + ext + ")|*." + ext, 0)
       If savePath = "" : ProcedureReturn : EndIf
     Else
@@ -610,7 +611,7 @@ Procedure DoImageResize()
     EndIf
     
     SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-    SetGadgetState(#PROG_IMGSZ, 0)
+    SetFluentState(#PROG_IMGSZ, 0)
     HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
     gImgSzCancelled = #False : gImgSzLastSavePath = ""
     
@@ -619,7 +620,7 @@ Procedure DoImageResize()
     
     If ResizeSingleImage(gImgSzInputPath, savePath, newW, newH, algo, quality, gImgSzIsHEIC, #True)
       gImgSzLastSavePath = savePath
-      SetGadgetState(#PROG_IMGSZ, 100)
+      SetFluentState(#PROG_IMGSZ, 100)
       SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(0, 160, 0))
       newSize = FileSize(savePath)
       savedInfo = FormatFileSize(newSize) + "  |  " + Str(newW) + "x" + Str(newH)
@@ -634,11 +635,11 @@ Procedure DoImageResize()
     ElseIf gImgSzCancelled
       SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(200, 0, 0))
       SetGadgetText(#TXT_STATUS_IMGSZ, "Operation Cancelled!")
-      SetGadgetState(#PROG_IMGSZ, 0)
+      SetFluentState(#PROG_IMGSZ, 0)
     Else
       SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(200, 0, 0))
       SetGadgetText(#TXT_STATUS_IMGSZ, "Error! Check log.")
-      SetGadgetState(#PROG_IMGSZ, 0)
+      SetFluentState(#PROG_IMGSZ, 0)
     EndIf
     
   Else
@@ -670,7 +671,7 @@ Procedure DoImageResize()
       If newH < 2 : newH = 2 : EndIf
     EndIf
     
-    If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_IMGSZ) = #PB_Checkbox_Checked)
+    If Bool(GetFluentState(#CHK_CUSTOM_SAVE_IMGSZ) = #PB_Checkbox_Checked)
       Protected defaultSaveDir.s = gImgSzFolderPath
       If defaultSaveDir = "" And gImgSzFileCount > 0
         defaultSaveDir = GetPathPart(gImgSzFiles(0))
@@ -685,7 +686,7 @@ Procedure DoImageResize()
     EndIf
     
     SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-    SetGadgetState(#PROG_IMGSZ, 0)
+    SetFluentState(#PROG_IMGSZ, 0)
     HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
     gImgSzCancelled = #False : gImgSzLastSavePath = ""
     
@@ -713,16 +714,16 @@ Procedure DoImageResize()
       EndIf
       outputFile = targetDir + baseName + "_resized." + ext
       
-      SetGadgetItemText(#LIST_IMGSZ_FILES, i, FormatFileSize(origSize) + " -> Resizing...", 2)
+      FluentTableSetCell(#LIST_IMGSZ_FILES, i, 2, FormatFileSize(origSize) + " -> Resizing...")
       progressPct = Int((i + 1) * 100.0 / gImgSzFileCount)
-      SetGadgetState(#PROG_IMGSZ, progressPct)
+      SetFluentState(#PROG_IMGSZ, progressPct)
       SetGadgetText(#TXT_STATUS_IMGSZ, "Resizing " + Str(i + 1) + " of " + Str(gImgSzFileCount) + "... (" + GetFilePart(inputFile) + ")")
       
       If useSlider
         ProbeImageInfo(inputFile)
         If gImgSzWidth <= 0 Or gImgSzHeight <= 0
           failCount + 1
-          SetGadgetItemText(#LIST_IMGSZ_FILES, i, FormatFileSize(origSize) + " -> Failed (Probe)", 2)
+          FluentTableSetCell(#LIST_IMGSZ_FILES, i, 2, FormatFileSize(origSize) + " -> Failed (Probe)")
           WriteLog("ImgSzBatch FAIL probe: " + inputFile)
           Continue
         EndIf
@@ -741,13 +742,13 @@ Procedure DoImageResize()
         successCount + 1
         gImgSzLastSavePath = outputFile
         newSize = FileSize(outputFile)
-        SetGadgetItemText(#LIST_IMGSZ_FILES, i, FormatImgSzChange(origSize, newSize), 2)
+        FluentTableSetCell(#LIST_IMGSZ_FILES, i, 2, FormatImgSzChange(origSize, newSize))
       Else
         If gImgSzCancelled
-          SetGadgetItemText(#LIST_IMGSZ_FILES, i, FormatFileSize(origSize) + " -> Cancelled", 2)
+          FluentTableSetCell(#LIST_IMGSZ_FILES, i, 2, FormatFileSize(origSize) + " -> Cancelled")
         Else
           failCount + 1
-          SetGadgetItemText(#LIST_IMGSZ_FILES, i, FormatFileSize(origSize) + " -> Failed", 2)
+          FluentTableSetCell(#LIST_IMGSZ_FILES, i, 2, FormatFileSize(origSize) + " -> Failed")
         EndIf
       EndIf
     Next
@@ -756,7 +757,7 @@ Procedure DoImageResize()
       SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(200, 0, 0))
       SetGadgetText(#TXT_STATUS_IMGSZ, "Cancelled! Resized " + Str(successCount) + " of " + Str(gImgSzFileCount) + " files.")
     Else
-      SetGadgetState(#PROG_IMGSZ, 100)
+      SetFluentState(#PROG_IMGSZ, 100)
       SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_FrontColor, RGB(0, 160, 0))
       Protected resultMsg.s = "By the Great Alzara!  (" + Str(successCount) + " resized"
       If failCount > 0 : resultMsg + ", " + Str(failCount) + " failed" : EndIf

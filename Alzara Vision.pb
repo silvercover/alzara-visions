@@ -17,8 +17,11 @@ UsePNGImageDecoder()
 
 
 Enumeration Gadgets
-  #PANEL_TABS
+  #CANVAS_HEADER
+  #CANVAS_SIDEBAR
+  #COMBO_MV_MODE
   #STR_FOLDER
+  #TXT_MV_SUMMARY
   #BTN_BROWSE
   #LIST_VIDEOS
   #BTN_MOVE_UP
@@ -163,6 +166,20 @@ Enumeration Images
   #IMG_TAB_VIDEO
   #IMG_TAB_AUDIO
   #IMG_TAB_IMAGE
+  #IMG_NAV_0
+  #IMG_NAV_0_ACT
+  #IMG_NAV_1
+  #IMG_NAV_1_ACT
+  #IMG_NAV_2
+  #IMG_NAV_2_ACT
+  #IMG_NAV_3
+  #IMG_NAV_3_ACT
+  #IMG_NAV_4
+  #IMG_NAV_4_ACT
+  #IMG_NAV_5
+  #IMG_NAV_5_ACT
+  #IMG_NAV_6
+  #IMG_NAV_6_ACT
 EndEnumeration
 
 Global gLastSavePathReduce.s = ""
@@ -186,6 +203,16 @@ Global gFFmpegPath.s = ""
 Global gAppDir.s = ""
 Global gLogFile.s = ""
 Global gTempDir.s = ""
+
+Declare GetFluentState(gadget)
+Declare SetFluentState(gadget, val)
+Declare DrawFluentButton(gadget)
+Declare FluentTableClear(gadget)
+Declare FluentTableAddRow(gadget, col0.s, col1.s, col2.s)
+Declare FluentTableSetCell(gadget, rowIdx, colIdx, text.s)
+Declare FluentTableGetSelected(gadget)
+Declare FluentTableSetSelected(gadget, rowIdx)
+Declare DrawFluentTable(gadget)
 
 Procedure InitPaths()
   gAppDir = GetPathPart(ProgramFilename())
@@ -403,7 +430,7 @@ EndProcedure
 
 Procedure UpdateDimPreview()
   If gInputWidth > 0 And gInputHeight > 0
-    Protected pct = GetGadgetState(#TRACK_DIM)
+    Protected pct = GetFluentState(#TRACK_DIM)
     Protected newW = MakeEven(Round(gInputWidth * pct / 100.0, #PB_Round_Nearest))
     Protected newH = MakeEven(Round(gInputHeight * pct / 100.0, #PB_Round_Nearest))
     SetGadgetText(#TXT_DIM_NEW, "New: " + Str(newW) + " x " + Str(newH) + " (" + Str(pct) + "%)")
@@ -411,14 +438,14 @@ Procedure UpdateDimPreview()
 EndProcedure
 
 Procedure UpdateSizePreview()
-  SetGadgetText(#TXT_SIZE_VAL, Str(GetGadgetState(#TRACK_SIZE)) + "% (Approximate)")
+  SetGadgetText(#TXT_SIZE_VAL, Str(GetFluentState(#TRACK_SIZE)) + "% (Approximate)")
 EndProcedure
 
 Procedure LoadInputFile(filePath.s)
   gInputFile = filePath
   SetGadgetText(#STR_INPUT_FILE, filePath)
   SetGadgetColor(#TXT_STATUS_REDUCE, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_REDUCE, 0)
+  SetFluentState(#PROG_REDUCE, 0)
   HideGadget(#BTN_OPEN_FOLDER_REDUCE, #True) : HideGadget(#BTN_PLAY_VIDEO, #True)
   SetGadgetText(#TXT_STATUS_REDUCE, "Analyzing...") : SetGadgetText(#TXT_FILE_INFO, "Analyzing...")
   Repeat : Until WindowEvent() = 0
@@ -440,7 +467,7 @@ Procedure LoadAudioInputFile(filePath.s)
   gAudioInputFile = filePath
   SetGadgetText(#STR_AUDIO_INPUT, filePath)
   SetGadgetColor(#TXT_STATUS_AUDIO, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_AUDIO, 0)
+  SetFluentState(#PROG_AUDIO, 0)
   HideGadget(#BTN_OPEN_FOLDER_AUDIO, #True) : HideGadget(#BTN_PLAY_AUDIO, #True)
   SetGadgetText(#TXT_STATUS_AUDIO, "Analyzing...") : SetGadgetText(#TXT_AUDIO_INFO, "Analyzing...")
   Repeat : Until WindowEvent() = 0
@@ -470,10 +497,10 @@ Procedure DoReduce()
   Protected dimScale.d, origAudioBR, overallBR
   Protected removeAudio, denoiseAudio
   
-  useSize = Bool(GetGadgetState(#CHK_REDUCE_SIZE) = #PB_Checkbox_Checked)
-  useDim  = Bool(GetGadgetState(#CHK_REDUCE_DIM)  = #PB_Checkbox_Checked)
-  removeAudio = Bool(GetGadgetState(#CHK_REMOVE_AUDIO) = #PB_Checkbox_Checked)
-  denoiseAudio = Bool(GetGadgetState(#CHK_NOISE_REDUCE) = #PB_Checkbox_Checked)
+  useSize = Bool(GetFluentState(#CHK_REDUCE_SIZE) = #PB_Checkbox_Checked)
+  useDim  = Bool(GetFluentState(#CHK_REDUCE_DIM)  = #PB_Checkbox_Checked)
+  removeAudio = Bool(GetFluentState(#CHK_REMOVE_AUDIO) = #PB_Checkbox_Checked)
+  denoiseAudio = Bool(GetFluentState(#CHK_NOISE_REDUCE) = #PB_Checkbox_Checked)
   
   If useSize = #False And useDim = #False And removeAudio = #False And denoiseAudio = #False
     MessageRequester("Alzara Vision", "Please enable at least one option.")
@@ -481,14 +508,14 @@ Procedure DoReduce()
   EndIf
   
   SetGadgetColor(#TXT_STATUS_REDUCE, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_REDUCE, 0)
+  SetFluentState(#PROG_REDUCE, 0)
   HideGadget(#BTN_OPEN_FOLDER_REDUCE, #True) : HideGadget(#BTN_PLAY_VIDEO, #True)
   gCancelledReduce = #False : gLastSavePathReduce = ""
   
   baseName = GetFilePart(gInputFile, #PB_FileSystem_NoExtension)
   baseFolder = GetPathPart(gInputFile)
   
-  If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_R) = #PB_Checkbox_Checked)
+  If Bool(GetFluentState(#CHK_CUSTOM_SAVE_R) = #PB_Checkbox_Checked)
     savePath = SaveFileRequester("Save Reduced Video As...", baseFolder + baseName + "_reduced.mp4", "MP4 (*.mp4)|*.mp4", 0)
     If savePath = "" : ProcedureReturn : EndIf
   Else
@@ -498,7 +525,7 @@ Procedure DoReduce()
   ; --- Smart bitrates ---
   dimScale = 1.0
   If useDim And gInputWidth > 0 And gInputHeight > 0
-    pctDim = GetGadgetState(#TRACK_DIM)
+    pctDim = GetFluentState(#TRACK_DIM)
     dimScale = pctDim / 100.0
     newW = MakeEven(Round(gInputWidth * dimScale, #PB_Round_Nearest))
     newH = MakeEven(Round(gInputHeight * dimScale, #PB_Round_Nearest))
@@ -507,7 +534,7 @@ Procedure DoReduce()
   If gInputBitrate > 0
     targetVideoBR = gInputBitrate
     If useDim And dimScale < 1.0 : targetVideoBR = Int(gInputBitrate * dimScale * dimScale) : EndIf
-    If useSize : sizePct = GetGadgetState(#TRACK_SIZE) : targetVideoBR = Int(targetVideoBR * sizePct / 100.0) : EndIf
+    If useSize : sizePct = GetFluentState(#TRACK_SIZE) : targetVideoBR = Int(targetVideoBR * sizePct / 100.0) : EndIf
     If targetVideoBR < 10 : targetVideoBR = 10 : EndIf
   Else
     targetVideoBR = 0
@@ -537,7 +564,7 @@ Procedure DoReduce()
     If targetVideoBR > 0
       args + " -c:v libx265 -b:v " + Str(targetVideoBR) + "k -preset medium -tag:v hvc1"
     Else
-      If useSize : crf = CRFFromPercent(GetGadgetState(#TRACK_SIZE)) : Else : crf = 28 : EndIf
+      If useSize : crf = CRFFromPercent(GetFluentState(#TRACK_SIZE)) : Else : crf = 28 : EndIf
       args + " -c:v libx265 -crf " + Str(crf) + " -preset medium -tag:v hvc1"
     EndIf
   Else
@@ -587,7 +614,7 @@ Procedure DoReduce()
           progressPct = Int((currentTime / gInputDuration) * 100.0)
           If progressPct > 100 : progressPct = 100 : EndIf
           If progressPct < 0 : progressPct = 0 : EndIf
-          SetGadgetState(#PROG_REDUCE, progressPct)
+          SetFluentState(#PROG_REDUCE, progressPct)
           timeDisp = Str(Int(currentTime / 60)) + "m " + Str(Int(currentTime) % 60) + "s"
           SetGadgetText(#TXT_STATUS_REDUCE, "Reducing... " + Str(progressPct) + "%  (" + timeDisp + ")")
         Else
@@ -611,7 +638,7 @@ Procedure DoReduce()
     SetGadgetText(#TXT_STATUS_REDUCE, "Operation Cancelled!") : Delay(500)
     If FileSize(savePath) >= 0 : DeleteFile(savePath) : EndIf
   Else
-    gLastSavePathReduce = savePath : SetGadgetState(#PROG_REDUCE, 100)
+    gLastSavePathReduce = savePath : SetFluentState(#PROG_REDUCE, 100)
     SetGadgetColor(#TXT_STATUS_REDUCE, #PB_Gadget_FrontColor, RGB(0, 160, 0))
     newSize = FileSize(savePath) : origSize = gInputFileSize
     savedInfo = FormatFileSize(newSize)
@@ -656,14 +683,14 @@ Procedure DoExtractAudio()
   EndSelect
   
   SetGadgetColor(#TXT_STATUS_AUDIO, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_AUDIO, 0)
+  SetFluentState(#PROG_AUDIO, 0)
   HideGadget(#BTN_OPEN_FOLDER_AUDIO, #True) : HideGadget(#BTN_PLAY_AUDIO, #True)
   gCancelledExtract = #False : gLastSavePathAudio = ""
   
   Protected baseName.s = GetFilePart(gAudioInputFile, #PB_FileSystem_NoExtension)
   Protected baseFolder.s = GetPathPart(gAudioInputFile)
   
-  If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_A) = #PB_Checkbox_Checked)
+  If Bool(GetFluentState(#CHK_CUSTOM_SAVE_A) = #PB_Checkbox_Checked)
     savePath = SaveFileRequester("Save Audio As...", baseFolder + baseName + ext, "Audio (*" + ext + ")|*" + ext, 0)
     If savePath = "" : ProcedureReturn : EndIf
   Else : savePath = baseFolder + baseName + ext : EndIf
@@ -691,7 +718,7 @@ Procedure DoExtractAudio()
           progressPct = Int((currentTime / gAudioInputDuration) * 100.0)
           If progressPct > 100 : progressPct = 100 : EndIf
           If progressPct < 0 : progressPct = 0 : EndIf
-          SetGadgetState(#PROG_AUDIO, progressPct)
+          SetFluentState(#PROG_AUDIO, progressPct)
           timeDisp = Str(Int(currentTime / 60)) + "m " + Str(Int(currentTime) % 60) + "s"
           SetGadgetText(#TXT_STATUS_AUDIO, "Extracting... " + Str(progressPct) + "%  (" + timeDisp + ")")
         Else
@@ -712,7 +739,7 @@ Procedure DoExtractAudio()
     SetGadgetText(#TXT_STATUS_AUDIO, "Operation Cancelled!") : Delay(500)
     If FileSize(savePath) >= 0 : DeleteFile(savePath) : EndIf
   Else
-    gLastSavePathAudio = savePath : SetGadgetState(#PROG_AUDIO, 100)
+    gLastSavePathAudio = savePath : SetFluentState(#PROG_AUDIO, 100)
     SetGadgetColor(#TXT_STATUS_AUDIO, #PB_Gadget_FrontColor, RGB(0, 160, 0))
     newSize = FileSize(savePath)
     SetGadgetText(#TXT_STATUS_AUDIO, "By the Great Alzara!  (" + FormatFileSize(newSize) + ")")
@@ -725,441 +752,534 @@ Procedure DoExtractAudio()
   HideGadget(#BTN_CANCEL_EXTRACT, #True)
 EndProcedure
 
+XIncludeFile "FluentUI.pb"
 XIncludeFile "MergeVideo.pb"
 XIncludeFile "ImageConvert.pb"
 XIncludeFile "ImageSize.pb"
 XIncludeFile "AudioConvert.pb"
 XIncludeFile "MergeAudio.pb"
 
+Procedure SyncFluentButtons()
+  Protected i, g, en
+  Protected Dim btns(27)
+  btns(0) = #BTN_MERGE
+  btns(1) = #BTN_REDUCE
+  btns(2) = #BTN_MA_MERGE
+  btns(3) = #BTN_EXTRACT
+  btns(4) = #BTN_AC_CONVERT
+  btns(5) = #BTN_IMG_CONVERT
+  btns(6) = #BTN_IMGSZ_RESIZE
+  btns(7) = #BTN_BROWSE
+  btns(8) = #BTN_BROWSE_FILE
+  btns(9) = #BTN_MA_BROWSE
+  btns(10) = #BTN_BROWSE_AUDIO
+  btns(11) = #BTN_BROWSE_AC
+  btns(12) = #BTN_BROWSE_IMG
+  btns(13) = #BTN_BROWSE_IMGSZ
+  btns(14) = #BTN_MOVE_UP
+  btns(15) = #BTN_MOVE_DOWN
+  btns(16) = #BTN_SORT_AZ
+  btns(17) = #BTN_RELOAD_LIST
+  btns(18) = #BTN_REMOVE_ITEM
+  btns(19) = #BTN_MA_MOVE_UP
+  btns(20) = #BTN_MA_MOVE_DOWN
+  btns(21) = #BTN_MA_SORT_AZ
+  btns(22) = #BTN_MA_RELOAD_LIST
+  btns(23) = #BTN_MA_REMOVE_ITEM
+  btns(24) = #BTN_OPEN_FOLDER_MERGE
+  btns(25) = #BTN_OPEN_FOLDER_MA
+  btns(26) = #BTN_PLAY_VIDEO
+  btns(27) = #BTN_PLAY_AUDIO
+  For i = 0 To 27
+    g = btns(i)
+    If IsGadget(g) And FindMapElement(gFluentBtns(), Str(g))
+      en = Bool(IsWindowEnabled_(GadgetID(g)) = 0)
+      If gFluentBtns()\disabled <> en
+        gFluentBtns()\disabled = en
+        DrawFluentButton(g)
+      EndIf
+    EndIf
+  Next
+EndProcedure
+
 ; =====================================================================
-; MAIN UI
+; MAIN UI (Fluent Light - Stitch Design)
 ; =====================================================================
 
 InitPaths()
 gShlwapi = OpenLibrary(#PB_Any, "shlwapi.dll")
 WriteLog("=== " + #APP_TITLE + " Started ===")
 
-; Layout constants
-#PW = 652                    ; panel width
-#PAD = 10                    ; padding from edges
-#CONTENT_W = #PW - 3 * #PAD  ; usable content width (622)
+; Layout constants (inside 660 x 540 page container)
+#PAD       = 20
+#CONTENT_W = 620
+#STAT_Y    = 512
+#PROG_Y    = 498
+#BTN_Y     = 456
+#CHK_Y     = 428
+#BH        = 34
 
-; Bottom-pinned Y positions
-#STAT_Y  = 448
-#PROG_Y  = #STAT_Y - 20
-#BTN_Y   = #PROG_Y - 44
-#CHK_Y   = #BTN_Y - 28
-#BH      = 36
+; Right-aligned footer buttons
+#OF_W      = 106
+#PL_W      = 100
+#BG        = 8
+#OF_X      = #PAD + #CONTENT_W - #OF_W
+#PL_X      = #OF_X - #PL_W - #BG
 
-; Right-aligned buttons
-#OF_W    = 100
-#PL_W    = 100
-#BG      = 8
-#OF_X    = #PAD + #CONTENT_W - #OF_W
-#PL_X    = #OF_X - #PL_W - #BG
-
-If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB_Window_ScreenCentered | #PB_Window_MinimizeGadget)
+If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB_Window_ScreenCentered)
+  SetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE, GetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE) | #WS_MINIMIZEBOX)
+  Define dwmLib = OpenLibrary(#PB_Any, "dwmapi.dll")
+  If dwmLib
+    Define cornerPref.l = 2 ; DWMWCP_ROUND (Windows 11)
+    CallFunction(dwmLib, "DwmSetWindowAttribute", WindowID(#WIN_MAIN), 33, @cornerPref, 4)
+    CloseLibrary(dwmLib)
+  EndIf
   EnableWindowDrop(#WIN_MAIN, #PB_Drop_Files, #PB_Drag_Copy)
-  ; --- Menu Bar ---
-  CreateMenu(0, WindowID(#WIN_MAIN))
-  MenuTitle("Tools")
-  MenuItem(#MENU_OPEN_LOG, "Open Log File")
-  MenuTitle("Help")
-  MenuItem(#MENU_ABOUT, "About Alzara Vision")
   
   CatchImage(#IMG_TAB_VIDEO, ?IconVideo)
   CatchImage(#IMG_TAB_AUDIO, ?IconAudio)
   CatchImage(#IMG_TAB_IMAGE, ?IconImage)
+  CatchImage(#IMG_NAV_0, ?Nav0) : CatchImage(#IMG_NAV_0_ACT, ?Nav0Act)
+  CatchImage(#IMG_NAV_1, ?Nav1) : CatchImage(#IMG_NAV_1_ACT, ?Nav1Act)
+  CatchImage(#IMG_NAV_2, ?Nav2) : CatchImage(#IMG_NAV_2_ACT, ?Nav2Act)
+  CatchImage(#IMG_NAV_3, ?Nav3) : CatchImage(#IMG_NAV_3_ACT, ?Nav3Act)
+  CatchImage(#IMG_NAV_4, ?Nav4) : CatchImage(#IMG_NAV_4_ACT, ?Nav4Act)
+  CatchImage(#IMG_NAV_5, ?Nav5) : CatchImage(#IMG_NAV_5_ACT, ?Nav5Act)
+  CatchImage(#IMG_NAV_6, ?Nav6) : CatchImage(#IMG_NAV_6_ACT, ?Nav6Act)
+  InitFluentTheme()
+  SetWindowColor(#WIN_MAIN, gColCanvas)
   
-  PanelGadget(#PANEL_TABS, 5, 5, #PW, 500)
+  CanvasGadget(#CANVAS_HEADER, 0, 0, 860, 40)
+  DrawFluentHeader()
+  
+  CanvasGadget(#CANVAS_SIDEBAR, 0, 40, 200, 540)
+  DrawFluentSidebar()
+  
+  Define tmpLbl.i, tmpCard.i
   
   ; ============================================
-  ; TAB 1: MERGE VIDEO
+  ; PAGE 0: MERGE VIDEO
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Merge Video", ImageID(#IMG_TAB_VIDEO))
+  gPageContainers(0) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(0), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Merge Video", "Combine multiple MP4 video parts sequentially without re-encoding.")
   
-  TextGadget(#PB_Any, #PAD, 10, 120, 20, "Video Folder:")
-  StringGadget(#STR_FOLDER, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_BROWSE, #PAD + #CONTENT_W - 80, 30, 80, 25, "Browse...")
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
+    CreateFluentCombo(#COMBO_MV_MODE, 12, 10, 130, 24)
+    AddGadgetItem(#COMBO_MV_MODE, -1, "Single File")
+    AddGadgetItem(#COMBO_MV_MODE, -1, "Folder (Batch)")
+    AddGadgetItem(#COMBO_MV_MODE, -1, "Multiple Files")
+    SetGadgetState(#COMBO_MV_MODE, 1)
+    CreateFluentInput(#STR_FOLDER, 150, 10, 370, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE, 528, 10, 80, 24, "Browse...", 1, gColSurface)
+  CloseGadgetList()
   
-  #LIST_W = #CONTENT_W - 40
-  #ARROW_X = #PAD + #LIST_W + 5
-  #LIST_H = #CHK_Y - 105
-  #LIST_BOTTOM = 65 + #LIST_H
-  #ARROW_MID = 65 + #LIST_H / 2
+  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 304)
+    CreateFluentTable(#LIST_VIDEOS, 12, 10, 560, 246, "#", 40, "File Name", "Size", 100)
+    CreateFluentButton(#BTN_MOVE_UP, 580, 100, 28, 28, Chr($25B2), 1, gColSurface)
+    CreateFluentButton(#BTN_MOVE_DOWN, 580, 134, 28, 28, Chr($25BC), 1, gColSurface)
+    CreateFluentButton(#BTN_SORT_AZ, 12, 266, 76, 26, "Sort A-Z", 1, gColSurface)
+    CreateFluentButton(#BTN_RELOAD_LIST, 96, 266, 70, 26, "Reload", 1, gColSurface)
+    CreateFluentButton(#BTN_REMOVE_ITEM, 174, 266, 72, 26, "Remove", 2, gColSurface)
+    TextGadget(#TXT_MV_SUMMARY, 420, 271, 186, 18, "0 files", #PB_Text_Right)
+    SetGadgetColor(#TXT_MV_SUMMARY, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MV_SUMMARY, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MV_SUMMARY, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  ListIconGadget(#LIST_VIDEOS, #PAD, 65, #LIST_W, #LIST_H, "#", 40, #PB_ListIcon_FullRowSelect | #PB_ListIcon_GridLines)
-  AddGadgetColumn(#LIST_VIDEOS, 1, "File Name", #LIST_W - 180)
-  AddGadgetColumn(#LIST_VIDEOS, 2, "Size", 100)
-  
-  ; Arrow buttons (vertical center of list)
-  ButtonGadget(#BTN_MOVE_UP, #ARROW_X, #ARROW_MID - 34, 30, 30, Chr($25B2))
-  ButtonGadget(#BTN_MOVE_DOWN, #ARROW_X, #ARROW_MID + 4, 30, 30, Chr($25BC))
-  
-  ; Toolbar below list (right-aligned): Sort, Reload, Remove
-  #TB_Y = #LIST_BOTTOM + 4
-  #TB_BTN_W = 30
-  #TB_BTN_H = 26
-  #TB_GAP = 4
-  #TB_RIGHT = #PAD + #LIST_W
-  
-  ButtonGadget(#BTN_REMOVE_ITEM, #TB_RIGHT - #TB_BTN_W, #TB_Y, #TB_BTN_W, #TB_BTN_H, Chr($274C))
-  SetGadgetColor(#BTN_REMOVE_ITEM, #PB_Gadget_FrontColor, RGB(200, 60, 60))
-  
-  ButtonGadget(#BTN_RELOAD_LIST, #TB_RIGHT - #TB_BTN_W * 2 - #TB_GAP, #TB_Y, #TB_BTN_W, #TB_BTN_H, Chr($21BB))
-  SetGadgetColor(#BTN_RELOAD_LIST, #PB_Gadget_FrontColor, RGB(60, 160, 60))
-  
-  ButtonGadget(#BTN_SORT_AZ, #TB_RIGHT - #TB_BTN_W * 3 - #TB_GAP * 2, #TB_Y, #TB_BTN_W, #TB_BTN_H, "A" + Chr($2193))
-  
-  ; --- Bottom-pinned ---
-  CheckBoxGadget(#CHK_CUSTOM_SAVE, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
-  ButtonGadget(#BTN_MERGE, #PAD, #BTN_Y, 140, #BH, "Start Merge")
-  DisableGadget(#BTN_MERGE, #True)
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_MERGE, #PAD, #BTN_Y, 140, #BH, "Start Merge", 0)
+  SetFluentButtonDisabled(#BTN_MERGE, #True)
   ButtonGadget(#BTN_CANCEL_MERGE, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_MERGE, #True)
-  ButtonGadget(#BTN_OPEN_FOLDER_MERGE, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
+  CreateFluentButton(#BTN_OPEN_FOLDER_MERGE, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder", 1)
   HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
-  ProgressBarGadget(#PROG_MERGE, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  CreateFluentProgress(#PROG_MERGE, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_MERGE, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a folder containing MP4 video parts.")
-
+  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_MERGE, FontID(gFontBodySm))
+  CloseGadgetList()
+  
   ; ============================================
-  ; TAB 2: REDUCE SIZE
+  ; PAGE 1: VIDEO SIZE
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Video Size", ImageID(#IMG_TAB_VIDEO))
+  gPageContainers(1) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(1), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Video Size", "Compress MP4 video file size and scale resolution.")
   
-  TextGadget(#PB_Any, #PAD, 10, 120, 20, "Input Video:")
-  StringGadget(#STR_INPUT_FILE, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_BROWSE_FILE, #PAD + #CONTENT_W - 80, 30, 80, 25, "Browse...")
-  TextGadget(#TXT_FILE_INFO, #PAD, 62, #CONTENT_W, 18, "")
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 64)
+    tmpLbl = TextGadget(#PB_Any, 12, 12, 85, 18, "Input Video:")
+    SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
+    CreateFluentInput(#STR_INPUT_FILE, 100, 9, 420, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_FILE, 528, 9, 80, 24, "Browse...", 1, gColSurface)
+    TextGadget(#TXT_FILE_INFO, 12, 39, 596, 18, "")
+    SetGadgetColor(#TXT_FILE_INFO, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_FILE_INFO, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_FILE_INFO, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  ; Frame: Quality/Size
-  FrameGadget(#FRAME_SIZE, #PAD, 88, #CONTENT_W, 68, "Reduce by Quality / Size")
-  CheckBoxGadget(#CHK_REDUCE_SIZE, 20, 108, 60, 20, "Enable")
-  TextGadget(#TXT_SIZE_LABEL, 88, 110, 50, 18, "Quality:")
-  TrackBarGadget(#TRACK_SIZE, 140, 105, 300, 25, 20, 100)
-  SetGadgetState(#TRACK_SIZE, 50)
-  TextGadget(#TXT_SIZE_VAL, 448, 110, 170, 18, "50% (Approximate)")
+  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 84)
+    tmpLbl = TextGadget(#PB_Any, 14, 12, 240, 18, "Target File Size / Quality")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentCheckBox(#CHK_REDUCE_SIZE, 536, 10, 72, 22, "Enable", gColSurface)
+    TextGadget(#TXT_SIZE_LABEL, 14, 46, 50, 18, "Quality:")
+    SetGadgetColor(#TXT_SIZE_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_SIZE_LABEL, FontID(gFontBody))
+    CreateFluentSlider(#TRACK_SIZE, 68, 43, 390, 24, 20, 100, 50, gColSurface)
+    TextGadget(#TXT_SIZE_VAL, 468, 46, 140, 18, "50% (Approximate)")
+    SetGadgetColor(#TXT_SIZE_VAL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_SIZE_VAL, #PB_Gadget_FrontColor, gColPrimary) : SetGadgetFont(#TXT_SIZE_VAL, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  ; Frame: Dimensions
-  FrameGadget(#FRAME_DIM, #PAD, 165, #CONTENT_W, 85, "Reduce by Dimensions")
-  CheckBoxGadget(#CHK_REDUCE_DIM, 20, 185, 60, 20, "Enable")
-  TextGadget(#TXT_DIM_LABEL, 88, 187, 50, 18, "Scale:")
-  TrackBarGadget(#TRACK_DIM, 140, 182, 300, 25, 10, 100)
-  SetGadgetState(#TRACK_DIM, 50)
-  TextGadget(#TXT_DIM_ORIG, 20, 215, 280, 18, "Original: - x -")
-  TextGadget(#TXT_DIM_NEW, 310, 215, 300, 18, "New: - x -")
+  tmpCard = CreateCard(#PAD, 228, #CONTENT_W, 96)
+    tmpLbl = TextGadget(#PB_Any, 14, 12, 240, 18, "Resolution Scaling")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentCheckBox(#CHK_REDUCE_DIM, 536, 10, 72, 22, "Enable", gColSurface)
+    TextGadget(#TXT_DIM_LABEL, 14, 42, 46, 18, "Scale:")
+    SetGadgetColor(#TXT_DIM_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_DIM_LABEL, FontID(gFontBody))
+    CreateFluentSlider(#TRACK_DIM, 68, 39, 390, 24, 10, 100, 50, gColSurface)
+    TextGadget(#TXT_DIM_ORIG, 14, 70, 260, 18, "Original: - x -")
+    SetGadgetColor(#TXT_DIM_ORIG, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_DIM_ORIG, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_DIM_ORIG, FontID(gFontBodySm))
+    TextGadget(#TXT_DIM_NEW, 310, 70, 290, 18, "New: - x -")
+    SetGadgetColor(#TXT_DIM_NEW, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_DIM_NEW, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(#TXT_DIM_NEW, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  ; Audio options
-  CheckBoxGadget(#CHK_REMOVE_AUDIO, #PAD, 260, 250, 22, "Remove audio (mute video)")
-  CheckBoxGadget(#CHK_NOISE_REDUCE, 280, 260, 280, 22, "Reduce audio noise (denoise)")
+  CreateFluentCheckBox(#CHK_REMOVE_AUDIO, #PAD, 336, 220, 22, "Remove audio (mute video)", gColCanvas)
+  CreateFluentCheckBox(#CHK_NOISE_REDUCE, 260, 336, 240, 22, "Reduce audio noise (denoise)", gColCanvas)
   
-  ; --- Bottom-pinned ---
-  CheckBoxGadget(#CHK_CUSTOM_SAVE_R, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
-  ButtonGadget(#BTN_REDUCE, #PAD, #BTN_Y, 140, #BH, "Reduce")
-  DisableGadget(#BTN_REDUCE, #True)
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_R, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_REDUCE, #PAD, #BTN_Y, 140, #BH, "Reduce", 0)
+  SetFluentButtonDisabled(#BTN_REDUCE, #True)
   ButtonGadget(#BTN_CANCEL_REDUCE, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_REDUCE, #True)
   ButtonGadget(#BTN_PLAY_VIDEO, #PL_X, #BTN_Y, #PL_W, #BH, "Play Video")
   HideGadget(#BTN_PLAY_VIDEO, #True)
   ButtonGadget(#BTN_OPEN_FOLDER_REDUCE, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
   HideGadget(#BTN_OPEN_FOLDER_REDUCE, #True)
-  ProgressBarGadget(#PROG_REDUCE, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  CreateFluentProgress(#PROG_REDUCE, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_REDUCE, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an MP4 video file.")
+  SetGadgetColor(#TXT_STATUS_REDUCE, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_REDUCE, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(1), #True)
   
   ; ============================================
-  ; TAB 3: MERGE AUDIO
+  ; PAGE 2: MERGE AUDIO
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Merge Audio", ImageID(#IMG_TAB_AUDIO))
+  gPageContainers(2) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(2), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Merge Audio", "Combine multiple audio tracks into MP3, OGG, WAV, FLAC, and more.")
   
-  TextGadget(#PB_Any, #PAD, 10, 50, 20, "Mode:")
-  ComboBoxGadget(#COMBO_MA_MODE, 60, 8, 145, 25)
-  AddGadgetItem(#COMBO_MA_MODE, -1, "Single File")
-  AddGadgetItem(#COMBO_MA_MODE, -1, "Folder (Batch)")
-  AddGadgetItem(#COMBO_MA_MODE, -1, "Multiple Files")
-  SetGadgetState(#COMBO_MA_MODE, 1)
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
+    CreateFluentCombo(#COMBO_MA_MODE, 12, 10, 130, 24)
+    AddGadgetItem(#COMBO_MA_MODE, -1, "Single File")
+    AddGadgetItem(#COMBO_MA_MODE, -1, "Folder (Batch)")
+    AddGadgetItem(#COMBO_MA_MODE, -1, "Multiple Files")
+    SetGadgetState(#COMBO_MA_MODE, 1)
+    CreateFluentInput(#STR_MA_FOLDER, 150, 10, 370, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_MA_BROWSE, 528, 10, 80, 24, "Browse...", 1, gColSurface)
+  CloseGadgetList()
   
-  TextGadget(#PB_Any, #PAD, 40, 50, 20, "Input:")
-  StringGadget(#STR_MA_FOLDER, 60, 38, #CONTENT_W - 150, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_MA_BROWSE, #PAD + #CONTENT_W - 80, 38, 80, 25, "Browse...")
+  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 304)
+    CreateFluentTable(#LIST_MA_FILES, 12, 10, 560, 246, "#", 40, "File Name", "Size", 100)
+    CreateFluentButton(#BTN_MA_MOVE_UP, 580, 100, 28, 28, Chr($25B2), 1, gColSurface)
+    CreateFluentButton(#BTN_MA_MOVE_DOWN, 580, 134, 28, 28, Chr($25BC), 1, gColSurface)
+    
+    tmpLbl = TextGadget(#PB_Any, 12, 270, 88, 18, "Output Format:")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentCombo(#COMBO_MA_FORMAT, 102, 266, 140, 25)
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "MP3 (.mp3)")
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "OGG (.ogg)")
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "M4A (.m4a)")
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "WAV (.wav)")
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "FLAC (.flac)")
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "OPUS (.opus)")
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "AAC (.aac)")
+    AddGadgetItem(#COMBO_MA_FORMAT, -1, "WMA (.wma)")
+    SetGadgetState(#COMBO_MA_FORMAT, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 250, 270, 44, 18, "Bitrate:")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentCombo(#COMBO_MA_BITRATE, 296, 266, 80, 25)
+    AddGadgetItem(#COMBO_MA_BITRATE, -1, "Auto")
+    AddGadgetItem(#COMBO_MA_BITRATE, -1, "128k")
+    AddGadgetItem(#COMBO_MA_BITRATE, -1, "192k")
+    AddGadgetItem(#COMBO_MA_BITRATE, -1, "256k")
+    AddGadgetItem(#COMBO_MA_BITRATE, -1, "320k")
+    SetGadgetState(#COMBO_MA_BITRATE, 2)
+    
+    CreateFluentButton(#BTN_MA_SORT_AZ, 386, 266, 72, 26, "Sort A-Z", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_RELOAD_LIST, 464, 266, 66, 26, "Reload", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_REMOVE_ITEM, 536, 266, 70, 26, "Remove", 2, gColSurface)
+  CloseGadgetList()
   
-  ListIconGadget(#LIST_MA_FILES, #PAD, 70, #LIST_W, #CHK_Y - 110, "#", 40, #PB_ListIcon_FullRowSelect | #PB_ListIcon_GridLines)
-  AddGadgetColumn(#LIST_MA_FILES, 1, "File Name", #LIST_W - 180)
-  AddGadgetColumn(#LIST_MA_FILES, 2, "Size", 100)
-  
-  ; Arrow buttons (vertical center of list)
-  ButtonGadget(#BTN_MA_MOVE_UP, #ARROW_X, 70 + (#CHK_Y - 110) / 2 - 34, 30, 30, Chr($25B2))
-  ButtonGadget(#BTN_MA_MOVE_DOWN, #ARROW_X, 70 + (#CHK_Y - 110) / 2 + 4, 30, 30, Chr($25BC))
-  
-  ; Output Format & Bitrate (left side of toolbar)
-  TextGadget(#PB_Any, #PAD, #TB_Y + 4, 90, 20, "Output Format:")
-  ComboBoxGadget(#COMBO_MA_FORMAT, 105, #TB_Y, 155, 26)
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "MP3 (.mp3)")
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "OGG (.ogg)")
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "M4A (.m4a)")
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "WAV (.wav)")
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "FLAC (.flac)")
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "OPUS (.opus)")
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "AAC (.aac)")
-  AddGadgetItem(#COMBO_MA_FORMAT, -1, "WMA (.wma)")
-  SetGadgetState(#COMBO_MA_FORMAT, 0)
-  
-  TextGadget(#PB_Any, 275, #TB_Y + 4, 48, 20, "Bitrate:")
-  ComboBoxGadget(#COMBO_MA_BITRATE, 325, #TB_Y, 95, 26)
-  AddGadgetItem(#COMBO_MA_BITRATE, -1, "Auto")
-  AddGadgetItem(#COMBO_MA_BITRATE, -1, "128k")
-  AddGadgetItem(#COMBO_MA_BITRATE, -1, "192k")
-  AddGadgetItem(#COMBO_MA_BITRATE, -1, "256k")
-  AddGadgetItem(#COMBO_MA_BITRATE, -1, "320k")
-  SetGadgetState(#COMBO_MA_BITRATE, 2)
-  
-  ; Toolbar below list (right-aligned): Sort, Reload, Remove
-  ButtonGadget(#BTN_MA_REMOVE_ITEM, #TB_RIGHT - #TB_BTN_W, #TB_Y, #TB_BTN_W, #TB_BTN_H, Chr($274C))
-  SetGadgetColor(#BTN_MA_REMOVE_ITEM, #PB_Gadget_FrontColor, RGB(200, 60, 60))
-  
-  ButtonGadget(#BTN_MA_RELOAD_LIST, #TB_RIGHT - #TB_BTN_W * 2 - #TB_GAP, #TB_Y, #TB_BTN_W, #TB_BTN_H, Chr($21BB))
-  SetGadgetColor(#BTN_MA_RELOAD_LIST, #PB_Gadget_FrontColor, RGB(60, 160, 60))
-  
-  ButtonGadget(#BTN_MA_SORT_AZ, #TB_RIGHT - #TB_BTN_W * 3 - #TB_GAP * 2, #TB_Y, #TB_BTN_W, #TB_BTN_H, "A" + Chr($2193))
-  
-  ; --- Bottom-pinned ---
-  CheckBoxGadget(#CHK_CUSTOM_SAVE_MA, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
-  ButtonGadget(#BTN_MA_MERGE, #PAD, #BTN_Y, 140, #BH, "Start Merge")
-  DisableGadget(#BTN_MA_MERGE, #True)
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_MA, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_MA_MERGE, #PAD, #BTN_Y, 140, #BH, "Start Merge", 0)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #True)
   ButtonGadget(#BTN_CANCEL_MA, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_MA, #True)
-  ButtonGadget(#BTN_OPEN_FOLDER_MA, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
+  CreateFluentButton(#BTN_OPEN_FOLDER_MA, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder", 1)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True)
-  ProgressBarGadget(#PROG_MA, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  CreateFluentProgress(#PROG_MA, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_MA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a folder or drop audio files.")
+  SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_MA, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(2), #True)
   
   ; ============================================
-  ; TAB 4: EXTRACT AUDIO
+  ; PAGE 3: EXTRACT AUDIO
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Extract Audio", ImageID(#IMG_TAB_AUDIO))
+  gPageContainers(3) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(3), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Extract Audio", "Extract the audio track from any video file.")
   
-  TextGadget(#PB_Any, #PAD, 10, 120, 20, "Input Video:")
-  StringGadget(#STR_AUDIO_INPUT, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_BROWSE_AUDIO, #PAD + #CONTENT_W - 80, 30, 80, 25, "Browse...")
-  TextGadget(#TXT_AUDIO_INFO, #PAD, 62, #CONTENT_W, 18, "")
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 64)
+    tmpLbl = TextGadget(#PB_Any, 12, 12, 85, 18, "Input Video:")
+    SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
+    CreateFluentInput(#STR_AUDIO_INPUT, 100, 9, 420, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_AUDIO, 528, 9, 80, 24, "Browse...", 1, gColSurface)
+    TextGadget(#TXT_AUDIO_INFO, 12, 39, 596, 18, "")
+    SetGadgetColor(#TXT_AUDIO_INFO, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_AUDIO_INFO, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_AUDIO_INFO, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  TextGadget(#TXT_FORMAT_LABEL, #PAD, 92, 100, 20, "Output Format:")
-  ComboBoxGadget(#COMBO_FORMAT, 115, 89, 220, 25)
-  AddGadgetItem(#COMBO_FORMAT, -1, "MP3 (lossy, universal)")
-  AddGadgetItem(#COMBO_FORMAT, -1, "AAC / M4A (lossy, high quality)")
-  AddGadgetItem(#COMBO_FORMAT, -1, "WAV (lossless, large)")
-  AddGadgetItem(#COMBO_FORMAT, -1, "FLAC (lossless, compressed)")
-  AddGadgetItem(#COMBO_FORMAT, -1, "OGG Vorbis (lossy, open)")
-  AddGadgetItem(#COMBO_FORMAT, -1, "OPUS (lossy, best quality/size)")
-  AddGadgetItem(#COMBO_FORMAT, -1, "Copy Original (fastest)")
-  SetGadgetState(#COMBO_FORMAT, 0)
+  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 56)
+    TextGadget(#TXT_FORMAT_LABEL, 14, 18, 100, 18, "Output Format:")
+    SetGadgetColor(#TXT_FORMAT_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_FORMAT_LABEL, FontID(gFontLabel))
+    CreateFluentCombo(#COMBO_FORMAT, 120, 15, 240, 25)
+    AddGadgetItem(#COMBO_FORMAT, -1, "MP3 (lossy, universal)")
+    AddGadgetItem(#COMBO_FORMAT, -1, "AAC / M4A (lossy, high quality)")
+    AddGadgetItem(#COMBO_FORMAT, -1, "WAV (lossless, large)")
+    AddGadgetItem(#COMBO_FORMAT, -1, "FLAC (lossless, compressed)")
+    AddGadgetItem(#COMBO_FORMAT, -1, "OGG Vorbis (lossy, open)")
+    AddGadgetItem(#COMBO_FORMAT, -1, "OPUS (lossy, best quality/size)")
+    AddGadgetItem(#COMBO_FORMAT, -1, "Copy Original (fastest)")
+    SetGadgetState(#COMBO_FORMAT, 0)
+  CloseGadgetList()
   
-  ; --- Bottom-pinned ---
-  CheckBoxGadget(#CHK_CUSTOM_SAVE_A, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
-  ButtonGadget(#BTN_EXTRACT, #PAD, #BTN_Y, 140, #BH, "Extract Audio")
-  DisableGadget(#BTN_EXTRACT, #True)
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_A, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_EXTRACT, #PAD, #BTN_Y, 140, #BH, "Extract Audio", 0)
+  SetFluentButtonDisabled(#BTN_EXTRACT, #True)
   ButtonGadget(#BTN_CANCEL_EXTRACT, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_EXTRACT, #True)
   ButtonGadget(#BTN_PLAY_AUDIO, #PL_X, #BTN_Y, #PL_W, #BH, "Play Audio")
   HideGadget(#BTN_PLAY_AUDIO, #True)
   ButtonGadget(#BTN_OPEN_FOLDER_AUDIO, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
   HideGadget(#BTN_OPEN_FOLDER_AUDIO, #True)
-  ProgressBarGadget(#PROG_AUDIO, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  CreateFluentProgress(#PROG_AUDIO, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_AUDIO, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a video file to extract audio.")
+  SetGadgetColor(#TXT_STATUS_AUDIO, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_AUDIO, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(3), #True)
   
   ; ============================================
-  ; TAB 5: AUDIO CONVERT
+  ; PAGE 4: AUDIO CONVERT
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Audio Convert", ImageID(#IMG_TAB_AUDIO))
+  gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(4), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Audio Convert", "Convert audio formats, adjust bitrate/sample rate, and edit ID3 tags.")
   
-  TextGadget(#PB_Any, #PAD, 10, 120, 20, "Input Audio:")
-  StringGadget(#STR_AC_INPUT, #PAD, 30, #CONTENT_W - 90, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_BROWSE_AC, #PAD + #CONTENT_W - 80, 30, 80, 25, "Browse...")
-  TextGadget(#TXT_AC_INFO, #PAD, 62, #CONTENT_W, 18, "")
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 64)
+    tmpLbl = TextGadget(#PB_Any, 12, 12, 85, 18, "Input Audio:")
+    SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
+    CreateFluentInput(#STR_AC_INPUT, 100, 9, 420, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_AC, 528, 9, 80, 24, "Browse...", 1, gColSurface)
+    TextGadget(#TXT_AC_INFO, 12, 39, 596, 18, "")
+    SetGadgetColor(#TXT_AC_INFO, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_AC_INFO, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_AC_INFO, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  ; Settings Row
-  TextGadget(#PB_Any, #PAD, 92, 60, 20, "Format:")
-  ComboBoxGadget(#COMBO_AC_FORMAT, 70, 89, 90, 25)
-  AddGadgetItem(#COMBO_AC_FORMAT, -1, "MP3")
-  AddGadgetItem(#COMBO_AC_FORMAT, -1, "M4A")
-  AddGadgetItem(#COMBO_AC_FORMAT, -1, "WAV")
-  AddGadgetItem(#COMBO_AC_FORMAT, -1, "FLAC")
-  AddGadgetItem(#COMBO_AC_FORMAT, -1, "OGG")
-  SetGadgetState(#COMBO_AC_FORMAT, 0)
+  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 68)
+    tmpLbl = TextGadget(#PB_Any, 14, 10, 130, 16, "Format") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_AC_FORMAT, 14, 30, 136, 25)
+    AddGadgetItem(#COMBO_AC_FORMAT, -1, "MP3")
+    AddGadgetItem(#COMBO_AC_FORMAT, -1, "M4A")
+    AddGadgetItem(#COMBO_AC_FORMAT, -1, "WAV")
+    AddGadgetItem(#COMBO_AC_FORMAT, -1, "FLAC")
+    AddGadgetItem(#COMBO_AC_FORMAT, -1, "OGG")
+    SetGadgetState(#COMBO_AC_FORMAT, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 164, 10, 130, 16, "Bitrate") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_AC_BITRATE, 164, 30, 136, 25)
+    AddGadgetItem(#COMBO_AC_BITRATE, -1, "Auto")
+    AddGadgetItem(#COMBO_AC_BITRATE, -1, "64k")
+    AddGadgetItem(#COMBO_AC_BITRATE, -1, "128k")
+    AddGadgetItem(#COMBO_AC_BITRATE, -1, "192k")
+    AddGadgetItem(#COMBO_AC_BITRATE, -1, "256k")
+    AddGadgetItem(#COMBO_AC_BITRATE, -1, "320k")
+    SetGadgetState(#COMBO_AC_BITRATE, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 314, 10, 130, 16, "Sample Rate") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_AC_SAMPLERATE, 314, 30, 136, 25)
+    AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "Auto")
+    AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "22050")
+    AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "44100")
+    AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "48000")
+    SetGadgetState(#COMBO_AC_SAMPLERATE, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 464, 10, 130, 16, "Channels") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_AC_CHANNELS, 464, 30, 136, 25)
+    AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Auto")
+    AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Mono")
+    AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Stereo")
+    SetGadgetState(#COMBO_AC_CHANNELS, 0)
+  CloseGadgetList()
   
-  TextGadget(#PB_Any, 175, 92, 50, 20, "Bitrate:")
-  ComboBoxGadget(#COMBO_AC_BITRATE, 225, 89, 80, 25)
-  AddGadgetItem(#COMBO_AC_BITRATE, -1, "Auto")
-  AddGadgetItem(#COMBO_AC_BITRATE, -1, "64k")
-  AddGadgetItem(#COMBO_AC_BITRATE, -1, "128k")
-  AddGadgetItem(#COMBO_AC_BITRATE, -1, "192k")
-  AddGadgetItem(#COMBO_AC_BITRATE, -1, "256k")
-  AddGadgetItem(#COMBO_AC_BITRATE, -1, "320k")
-  SetGadgetState(#COMBO_AC_BITRATE, 0)
+  tmpCard = CreateCard(#PAD, 212, #CONTENT_W, 138)
+    tmpLbl = TextGadget(#PB_Any, 14, 10, 200, 18, "Metadata (ID3 Tags)")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    tmpLbl = TextGadget(#PB_Any, 14, 38, 42, 18, "Title:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentInput(#STR_AC_META_TITLE, 60, 34, 232, 25, "", 0, gColSurface)
+    tmpLbl = TextGadget(#PB_Any, 310, 38, 42, 18, "Artist:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentInput(#STR_AC_META_ARTIST, 356, 34, 246, 25, "", 0, gColSurface)
+    tmpLbl = TextGadget(#PB_Any, 14, 70, 42, 18, "Album:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentInput(#STR_AC_META_ALBUM, 60, 66, 232, 25, "", 0, gColSurface)
+    tmpLbl = TextGadget(#PB_Any, 310, 70, 42, 18, "Year:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentInput(#STR_AC_META_YEAR, 356, 66, 100, 25, "", 0, gColSurface)
+    tmpLbl = TextGadget(#PB_Any, 14, 102, 42, 18, "Genre:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentInput(#STR_AC_META_GENRE, 60, 98, 120, 25, "", 0, gColSurface)
+    tmpLbl = TextGadget(#PB_Any, 200, 102, 70, 18, "Description:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentInput(#STR_AC_META_DESC, 274, 98, 328, 25, "", 0, gColSurface)
+  CloseGadgetList()
   
-  TextGadget(#PB_Any, 320, 92, 75, 20, "Sample Rate:")
-  ComboBoxGadget(#COMBO_AC_SAMPLERATE, 395, 89, 80, 25)
-  AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "Auto")
-  AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "22050")
-  AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "44100")
-  AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "48000")
-  SetGadgetState(#COMBO_AC_SAMPLERATE, 0)
-  
-  TextGadget(#PB_Any, 490, 92, 60, 20, "Channels:")
-  ComboBoxGadget(#COMBO_AC_CHANNELS, 550, 89, 70, 25)
-  AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Auto")
-  AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Mono")
-  AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Stereo")
-  SetGadgetState(#COMBO_AC_CHANNELS, 0)
-  
-  FrameGadget(#PB_Any, #PAD, 130, #CONTENT_W, 135, "Metadata (ID3 Tags)")
-  
-  TextGadget(#PB_Any, 25, 155, 40, 20, "Title:")
-  StringGadget(#STR_AC_META_TITLE, 65, 152, 230, 22, "")
-  TextGadget(#PB_Any, 320, 155, 40, 20, "Artist:")
-  StringGadget(#STR_AC_META_ARTIST, 365, 152, 230, 22, "")
-  
-  TextGadget(#PB_Any, 25, 190, 40, 20, "Album:")
-  StringGadget(#STR_AC_META_ALBUM, 65, 187, 230, 22, "")
-  TextGadget(#PB_Any, 320, 190, 40, 20, "Year:")
-  StringGadget(#STR_AC_META_YEAR, 365, 187, 100, 22, "")
-  
-  ; سطر جدید برای Genre و Description
-  TextGadget(#PB_Any, 25, 225, 40, 20, "Genre:")
-  StringGadget(#STR_AC_META_GENRE, 65, 222, 120, 22, "")
-  TextGadget(#PB_Any, 200, 225, 65, 20, "Description:")
-  StringGadget(#STR_AC_META_DESC, 270, 222, 325, 22, "")
-  
-  ; --- Bottom-pinned ---
-  CheckBoxGadget(#CHK_CUSTOM_SAVE_AC, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
-  ButtonGadget(#BTN_AC_CONVERT, #PAD, #BTN_Y, 140, #BH, "Convert Audio")
-  DisableGadget(#BTN_AC_CONVERT, #True)
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_AC, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_AC_CONVERT, #PAD, #BTN_Y, 140, #BH, "Convert Audio", 0)
+  SetFluentButtonDisabled(#BTN_AC_CONVERT, #True)
   ButtonGadget(#BTN_CANCEL_AC, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_AC, #True)
   ButtonGadget(#BTN_OPEN_FOLDER_AC, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
   HideGadget(#BTN_OPEN_FOLDER_AC, #True)
-  ProgressBarGadget(#PROG_AC, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  CreateFluentProgress(#PROG_AC, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_AC, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an audio file.")
+  SetGadgetColor(#TXT_STATUS_AC, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_AC, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(4), #True)
   
   ; ============================================
-  ; TAB 6: IMAGE CONVERT
+  ; PAGE 5: IMAGE CONVERT
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Image Convert", ImageID(#IMG_TAB_IMAGE))
+  gPageContainers(5) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(5), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Image Convert", "Convert HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
   
-  TextGadget(#PB_Any, #PAD, 10, 50, 20, "Mode:")
-  ComboBoxGadget(#COMBO_IMG_MODE, 60, 8, 145, 25)
-  AddGadgetItem(#COMBO_IMG_MODE, -1, "Single File")
-  AddGadgetItem(#COMBO_IMG_MODE, -1, "Folder (Batch)")
-  AddGadgetItem(#COMBO_IMG_MODE, -1, "Multiple Files")
-  SetGadgetState(#COMBO_IMG_MODE, 0)
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 64)
+    CreateFluentCombo(#COMBO_IMG_MODE, 12, 10, 130, 24)
+    AddGadgetItem(#COMBO_IMG_MODE, -1, "Single File")
+    AddGadgetItem(#COMBO_IMG_MODE, -1, "Folder (Batch)")
+    AddGadgetItem(#COMBO_IMG_MODE, -1, "Multiple Files")
+    SetGadgetState(#COMBO_IMG_MODE, 0)
+    CreateFluentInput(#STR_IMG_INPUT, 150, 10, 370, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_IMG, 528, 10, 80, 24, "Browse...", 1, gColSurface)
+    TextGadget(#TXT_IMG_INFO, 12, 39, 596, 18, "")
+    SetGadgetColor(#TXT_IMG_INFO, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_IMG_INFO, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_IMG_INFO, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  TextGadget(#PB_Any, #PAD, 42, 50, 20, "Input:")
-  StringGadget(#STR_IMG_INPUT, 60, 40, #CONTENT_W - 150, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_BROWSE_IMG, #PAD + #CONTENT_W - 80, 40, 80, 25, "Browse...")
-  TextGadget(#TXT_IMG_INFO, #PAD, 72, #CONTENT_W, 18, "")
+  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 54)
+    TextGadget(#TXT_IMG_FORMAT_LABEL, 12, 17, 92, 18, "Output Format:")
+    SetGadgetColor(#TXT_IMG_FORMAT_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMG_FORMAT_LABEL, FontID(gFontLabel))
+    CreateFluentCombo(#COMBO_IMG_FORMAT, 108, 14, 155, 25)
+    AddGadgetItem(#COMBO_IMG_FORMAT, -1, "JPG (lossy, small)")
+    AddGadgetItem(#COMBO_IMG_FORMAT, -1, "PNG (lossless)")
+    AddGadgetItem(#COMBO_IMG_FORMAT, -1, "WEBP (modern, small)")
+    SetGadgetState(#COMBO_IMG_FORMAT, 0)
+    
+    TextGadget(#TXT_IMG_QUALITY_LABEL, 286, 17, 52, 18, "Quality:")
+    SetGadgetColor(#TXT_IMG_QUALITY_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMG_QUALITY_LABEL, FontID(gFontLabel))
+    CreateFluentSlider(#TRACK_IMG_QUALITY, 342, 14, 210, 24, 1, 100, 92, gColSurface)
+    TextGadget(#TXT_IMG_QUALITY_VAL, 560, 17, 45, 18, "92%")
+    SetGadgetColor(#TXT_IMG_QUALITY_VAL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_IMG_QUALITY_VAL, #PB_Gadget_FrontColor, gColPrimary) : SetGadgetFont(#TXT_IMG_QUALITY_VAL, FontID(gFontLabel))
+  CloseGadgetList()
   
-  TextGadget(#TXT_IMG_FORMAT_LABEL, #PAD, 102, 100, 20, "Output Format:")
-  ComboBoxGadget(#COMBO_IMG_FORMAT, 115, 99, 150, 25)
-  AddGadgetItem(#COMBO_IMG_FORMAT, -1, "JPG (lossy, small)")
-  AddGadgetItem(#COMBO_IMG_FORMAT, -1, "PNG (lossless)")
-  AddGadgetItem(#COMBO_IMG_FORMAT, -1, "WEBP (modern, small)")
-  SetGadgetState(#COMBO_IMG_FORMAT, 0)
-  
-  TextGadget(#TXT_IMG_QUALITY_LABEL, #PAD, 138, 60, 20, "Quality:")
-  TrackBarGadget(#TRACK_IMG_QUALITY, 75, 135, 250, 25, 1, 100)
-  SetGadgetState(#TRACK_IMG_QUALITY, 92)
-  TextGadget(#TXT_IMG_QUALITY_VAL, 335, 138, 50, 20, "92%")
-  
-  ListIconGadget(#LIST_IMG_FILES, #PAD, 168, #CONTENT_W, #CHK_Y - 176, "#", 35, #PB_ListIcon_FullRowSelect | #PB_ListIcon_GridLines)
-  AddGadgetColumn(#LIST_IMG_FILES, 1, "File Name", 260)
-  AddGadgetColumn(#LIST_IMG_FILES, 2, "Size (Before -> After)", #CONTENT_W - 317)
+  CreateFluentTable(#LIST_IMG_FILES, #PAD, 198, #CONTENT_W, #CHK_Y - 206, "#", 40, "File Name", "Size (Before -> After)", 200)
   HideGadget(#LIST_IMG_FILES, #True)
   
-  ; --- Bottom-pinned ---
-  CheckBoxGadget(#CHK_CUSTOM_SAVE_IMG, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
-  ButtonGadget(#BTN_IMG_CONVERT, #PAD, #BTN_Y, 140, #BH, "Convert")
-  DisableGadget(#BTN_IMG_CONVERT, #True)
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_IMG, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_IMG_CONVERT, #PAD, #BTN_Y, 140, #BH, "Convert", 0)
+  SetFluentButtonDisabled(#BTN_IMG_CONVERT, #True)
   ButtonGadget(#BTN_CANCEL_IMG, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_IMG, #True)
   ButtonGadget(#BTN_OPEN_FOLDER_IMG, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
-  ProgressBarGadget(#PROG_IMG, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  CreateFluentProgress(#PROG_IMG, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_IMG, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select input and click Convert.")
+  SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMG, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(5), #True)
   
   ; ============================================
-  ; TAB 7: IMAGE SIZE
+  ; PAGE 6: IMAGE SIZE
   ; ============================================
-  AddGadgetItem(#PANEL_TABS, -1, "Image Size", ImageID(#IMG_TAB_IMAGE))
+  gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Image Size", "Resize single or multiple images by percentage or exact dimensions.")
   
-  TextGadget(#PB_Any, #PAD, 10, 50, 20, "Mode:")
-  ComboBoxGadget(#COMBO_IMGSZ_MODE, 60, 8, 145, 25)
-  AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Single File")
-  AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Folder (Batch)")
-  AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Multiple Files")
-  SetGadgetState(#COMBO_IMGSZ_MODE, 0)
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 64)
+    CreateFluentCombo(#COMBO_IMGSZ_MODE, 12, 10, 130, 24)
+    AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Single File")
+    AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Folder (Batch)")
+    AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Multiple Files")
+    SetGadgetState(#COMBO_IMGSZ_MODE, 0)
+    CreateFluentInput(#STR_IMGSZ_INPUT, 150, 10, 370, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_IMGSZ, 528, 10, 80, 24, "Browse...", 1, gColSurface)
+    TextGadget(#TXT_IMGSZ_INFO, 12, 39, 596, 18, "")
+    SetGadgetColor(#TXT_IMGSZ_INFO, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_IMGSZ_INFO, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_IMGSZ_INFO, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  TextGadget(#PB_Any, #PAD, 40, 50, 20, "Input:")
-  StringGadget(#STR_IMGSZ_INPUT, 60, 38, #CONTENT_W - 150, 25, "", #PB_String_ReadOnly)
-  ButtonGadget(#BTN_BROWSE_IMGSZ, #PAD + #CONTENT_W - 80, 38, 80, 25, "Browse...")
-  TextGadget(#TXT_IMGSZ_INFO, #PAD, 66, #CONTENT_W, 18, "")
+  tmpCard = CreateCard(#PAD, 134, #CONTENT_W, 76)
+    tmpLbl = TextGadget(#PB_Any, 14, 8, 220, 18, "Resize by Percentage")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentCheckBox(#CHK_IMGSZ_SLIDER, 536, 6, 72, 22, "Enable", gColSurface, #True)
+    TextGadget(#TXT_IMGSZ_SCALE_LABEL, 14, 30, 45, 18, "Scale:")
+    SetGadgetColor(#TXT_IMGSZ_SCALE_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMGSZ_SCALE_LABEL, FontID(gFontBody))
+    CreateFluentSlider(#TRACK_IMGSZ_SCALE, 64, 27, 460, 24, 5, 100, 50, gColSurface)
+    TextGadget(#TXT_IMGSZ_ORIG, 14, 52, 260, 16, "Original: - x -")
+    SetGadgetColor(#TXT_IMGSZ_ORIG, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_IMGSZ_ORIG, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_IMGSZ_ORIG, FontID(gFontBodySm))
+    TextGadget(#TXT_IMGSZ_NEW, 310, 52, 290, 16, "New: - x -")
+    SetGadgetColor(#TXT_IMGSZ_NEW, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_IMGSZ_NEW, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(#TXT_IMGSZ_NEW, FontID(gFontBodySm))
+  CloseGadgetList()
   
-  ; Frame: Scale by Percentage
-  FrameGadget(#FRAME_IMGSZ_SLIDER, #PAD, 86, #CONTENT_W, 68, "Resize by Percentage")
-  CheckBoxGadget(#CHK_IMGSZ_SLIDER, 20, 104, 60, 20, "Enable")
-  SetGadgetState(#CHK_IMGSZ_SLIDER, #PB_Checkbox_Checked)
-  TextGadget(#TXT_IMGSZ_SCALE_LABEL, 88, 106, 45, 18, "Scale:")
-  TrackBarGadget(#TRACK_IMGSZ_SCALE, 135, 101, 300, 25, 5, 100)
-  SetGadgetState(#TRACK_IMGSZ_SCALE, 50)
-  TextGadget(#TXT_IMGSZ_ORIG, 20, 132, 280, 18, "Original: - x -")
-  TextGadget(#TXT_IMGSZ_NEW, 310, 132, 310, 18, "New: - x -")
+  tmpCard = CreateCard(#PAD, 214, #CONTENT_W, 46)
+    TextGadget(#TXT_IMGSZ_W_LABEL, 14, 14, 42, 18, "Width:")
+    SetGadgetColor(#TXT_IMGSZ_W_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMGSZ_W_LABEL, FontID(gFontBody))
+    CreateFluentInput(#STR_IMGSZ_W, 60, 10, 70, 24, "0", #PB_String_Numeric, gColSurface)
+    TextGadget(#TXT_IMGSZ_X, 138, 14, 14, 18, "x")
+    SetGadgetColor(#TXT_IMGSZ_X, #PB_Gadget_BackColor, gColSurface)
+    tmpLbl = TextGadget(#PB_Any, 156, 14, 46, 18, "Height:")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    CreateFluentInput(#STR_IMGSZ_H, 204, 10, 70, 24, "0", #PB_String_Numeric, gColSurface)
+    CreateFluentCheckBox(#CHK_IMGSZ_ASPECT, 300, 12, 180, 22, "Keep aspect ratio", gColSurface, #True)
+  CloseGadgetList()
   
-  ; Frame: Manual Dimensions
-  FrameGadget(#FRAME_IMGSZ_MANUAL, #PAD, 158, #CONTENT_W, 52, "Manual Dimensions")
-  TextGadget(#TXT_IMGSZ_W_LABEL, 20, 178, 40, 18, "Width:")
-  StringGadget(#STR_IMGSZ_W, 62, 175, 70, 22, "0", #PB_String_Numeric)
-  TextGadget(#TXT_IMGSZ_X, 140, 178, 15, 18, "x")
-  TextGadget(#PB_Any, 160, 178, 45, 18, "Height:")
-  StringGadget(#STR_IMGSZ_H, 210, 175, 70, 22, "0", #PB_String_Numeric)
-  CheckBoxGadget(#CHK_IMGSZ_ASPECT, 300, 176, 200, 20, "Keep aspect ratio")
-  SetGadgetState(#CHK_IMGSZ_ASPECT, #PB_Checkbox_Checked)
+  tmpCard = CreateCard(#PAD, 266, #CONTENT_W, 46)
+    TextGadget(#TXT_IMGSZ_ALGO_LABEL, 14, 14, 64, 18, "Algorithm:")
+    SetGadgetColor(#TXT_IMGSZ_ALGO_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMGSZ_ALGO_LABEL, FontID(gFontBody))
+    CreateFluentCombo(#COMBO_IMGSZ_ALGO, 80, 11, 265, 24)
+    AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Fast Bilinear  -  Fastest, lower quality")
+    AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Bilinear  -  Fast, smooth results")
+    AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Bicubic  -  Balanced speed and quality")
+    AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Lanczos  -  Best quality, sharpest (slower)")
+    SetGadgetState(#COMBO_IMGSZ_ALGO, 3)
+    
+    TextGadget(#TXT_IMGSZ_QUALITY_LABEL, 356, 14, 48, 18, "Quality:")
+    SetGadgetColor(#TXT_IMGSZ_QUALITY_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMGSZ_QUALITY_LABEL, FontID(gFontBody))
+    CreateFluentSlider(#TRACK_IMGSZ_QUALITY, 406, 11, 160, 24, 1, 100, 92, gColSurface)
+    TextGadget(#TXT_IMGSZ_QUALITY_VAL, 572, 14, 40, 18, "92%")
+    SetGadgetColor(#TXT_IMGSZ_QUALITY_VAL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_IMGSZ_QUALITY_VAL, #PB_Gadget_FrontColor, gColPrimary) : SetGadgetFont(#TXT_IMGSZ_QUALITY_VAL, FontID(gFontLabel))
+  CloseGadgetList()
   
-  ; Algorithm & Quality on one row
-  TextGadget(#TXT_IMGSZ_ALGO_LABEL, #PAD, 219, 62, 20, "Algorithm:")
-  ComboBoxGadget(#COMBO_IMGSZ_ALGO, 74, 216, 275, 25)
-  AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Fast Bilinear  -  Fastest, lower quality")
-  AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Bilinear  -  Fast, smooth results")
-  AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Bicubic  -  Balanced speed and quality")
-  AddGadgetItem(#COMBO_IMGSZ_ALGO, -1, "Lanczos  -  Best quality, sharpest (slower)")
-  SetGadgetState(#COMBO_IMGSZ_ALGO, 3)
-  
-  TextGadget(#TXT_IMGSZ_QUALITY_LABEL, 360, 219, 48, 20, "Quality:")
-  TrackBarGadget(#TRACK_IMGSZ_QUALITY, 410, 216, 165, 25, 1, 100)
-  SetGadgetState(#TRACK_IMGSZ_QUALITY, 92)
-  TextGadget(#TXT_IMGSZ_QUALITY_VAL, 580, 219, 42, 20, "92%")
-  
-  ListIconGadget(#LIST_IMGSZ_FILES, #PAD, 248, #CONTENT_W, #CHK_Y - 254, "#", 35, #PB_ListIcon_FullRowSelect | #PB_ListIcon_GridLines)
-  AddGadgetColumn(#LIST_IMGSZ_FILES, 1, "File Name", 260)
-  AddGadgetColumn(#LIST_IMGSZ_FILES, 2, "Size (Before -> After)", #CONTENT_W - 317)
+  CreateFluentTable(#LIST_IMGSZ_FILES, #PAD, 318, #CONTENT_W, #CHK_Y - 324, "#", 40, "File Name", "Size (Before -> After)", 200)
   HideGadget(#LIST_IMGSZ_FILES, #True)
   
-  ; --- Bottom-pinned ---
-  CheckBoxGadget(#CHK_CUSTOM_SAVE_IMGSZ, #PAD, #CHK_Y, 400, 22, "Choose a different save location")
-  ButtonGadget(#BTN_IMGSZ_RESIZE, #PAD, #BTN_Y, 140, #BH, "Resize")
-  DisableGadget(#BTN_IMGSZ_RESIZE, #True)
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_IMGSZ, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_IMGSZ_RESIZE, #PAD, #BTN_Y, 140, #BH, "Resize", 0)
+  SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #True)
   ButtonGadget(#BTN_CANCEL_IMGSZ, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_IMGSZ, #True)
   ButtonGadget(#BTN_OPEN_FOLDER_IMGSZ, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
   HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
-  ProgressBarGadget(#PROG_IMGSZ, #PAD, #PROG_Y, #CONTENT_W, 14, 0, 100)
+  CreateFluentProgress(#PROG_IMGSZ, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_IMGSZ, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an image file.")
-  
+  SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMGSZ, FontID(gFontBodySm))
   CloseGadgetList()
+  HideGadget(gPageContainers(6), #True)
   
   ; =====================================================================
   ; EVENT LOOP
   ; =====================================================================
-  Define ev, folder.s, filePath.s
+  Define ev, folder.s, filePath.s, evG, evT
   
   Repeat
+    SyncFluentButtons()
     ev = WaitWindowEvent()
     Select ev
       Case #PB_Event_CloseWindow
@@ -1172,24 +1292,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
             Define droppedItem.s = StringField(dropFiles, 1, #LF$) 
             
             If droppedItem <> ""
-                Define activeTab = GetGadgetState(#PANEL_TABS)
-                
-                Select activeTab
+                Select gActiveTab
                    Case 0 ; Merge Video
-                        If FileSize(droppedItem) = -2
-                            gSourceFolder = droppedItem
-                            If Right(gSourceFolder, 1) <> "\" And Right(gSourceFolder, 1) <> "/"
-                                gSourceFolder + "\"
-                            EndIf                          
-                            ; (اختیاری) اگر تابع شما به تغییر مسیر جاری ویندوز وابسته است خط زیر را هم از کامنت خارج کنید:
-                            ; SetCurrentDirectory(gSourceFolder)
-                            ; -------------------------------------
-                            
-                            SetGadgetText(#STR_FOLDER, gSourceFolder)
-                            ScanFolder(gSourceFolder)
-                        Else
-                            MessageRequester("Alzara Vision", "Please drag and drop a FOLDER for Merge Video.")
-                        EndIf
+                        HandleMergeVideoDrop(dropFiles)
                         
                     Case 1 ; Video Size
                         If FileSize(droppedItem) >= 0
@@ -1244,90 +1349,108 @@ If OpenWindow(#WIN_MAIN, 0, 0, 672, 530, #APP_TITLE, #PB_Window_SystemMenu | #PB
         EndSelect
         
       Case #PB_Event_Gadget
-        Select EventGadget()
+        evG = EventGadget()
+        evT = EventType()
+        HandleFluentButtonHover(evG, evT)
+        HandleFluentCheckEvent(evG, evT)
+        HandleFluentTableEvent(evG, evT)
+        If HandleFluentSliderEvent(evG, evT)
+          Select evG
+            Case #TRACK_SIZE : UpdateSizePreview()
+            Case #TRACK_DIM  : UpdateDimPreview()
+            Case #TRACK_IMG_QUALITY : UpdateImgQualityLabel()
+            Case #TRACK_IMGSZ_SCALE : UpdateImgSzPreview()
+            Case #TRACK_IMGSZ_QUALITY
+              SetGadgetText(#TXT_IMGSZ_QUALITY_VAL, Str(GetFluentState(#TRACK_IMGSZ_QUALITY)) + "%")
+          EndSelect
+        EndIf
+        Select evG
+          Case #CANVAS_HEADER  : HandleHeaderEvent(evT)
+          Case #CANVAS_SIDEBAR : HandleSidebarEvent(evT)
           
           ; --- Merge Video ---
-          Case #BTN_BROWSE
-            folder = PathRequester("Select folder with MP4 parts", "")
-            If folder <> ""
-              gSourceFolder = folder
-              SetGadgetText(#STR_FOLDER, gSourceFolder)
-              ScanFolder(gSourceFolder)
-            EndIf
-          Case #BTN_MERGE : DoMerge()
-          Case #BTN_OPEN_FOLDER_MERGE : OpenFolder(gLastSavePathMerge)
-          Case #BTN_MOVE_UP : MoveItemUp()
-          Case #BTN_MOVE_DOWN : MoveItemDown()
-          Case #BTN_REMOVE_ITEM : RemoveSelectedItem()
-          Case #BTN_RELOAD_LIST : ReloadFolder()
-          Case #BTN_SORT_AZ : DoSortToggle()
+          Case #COMBO_MV_MODE : OnMVModeChange()
+          Case #BTN_BROWSE : If evT = #PB_EventType_LeftClick : LoadMVInput() : EndIf
+          Case #BTN_MERGE : If evT = #PB_EventType_LeftClick : DoMerge() : EndIf
+          Case #BTN_OPEN_FOLDER_MERGE : If evT = #PB_EventType_LeftClick : OpenFolder(gLastSavePathMerge) : EndIf
+          Case #BTN_MOVE_UP : If evT = #PB_EventType_LeftClick : MoveItemUp() : EndIf
+          Case #BTN_MOVE_DOWN : If evT = #PB_EventType_LeftClick : MoveItemDown() : EndIf
+          Case #BTN_REMOVE_ITEM : If evT = #PB_EventType_LeftClick : RemoveSelectedItem() : EndIf
+          Case #BTN_RELOAD_LIST : If evT = #PB_EventType_LeftClick : ReloadFolder() : EndIf
+          Case #BTN_SORT_AZ : If evT = #PB_EventType_LeftClick : DoSortToggle() : EndIf
           Case #LIST_VIDEOS
-            If EventType() = #PB_EventType_LeftDoubleClick
+            If evT = #PB_EventType_LeftDoubleClick
               PlaySelectedVideo()
             EndIf
           
           ; --- Video Size (Reduce) ---
           Case #BTN_BROWSE_FILE
-            filePath = OpenFileRequester("Select MP4 Video", "", "MP4 Video (*.mp4)|*.mp4", 0)
-            If filePath <> "" : LoadInputFile(filePath) : EndIf
+            If evT = #PB_EventType_LeftClick
+              filePath = OpenFileRequester("Select MP4 Video", "", "MP4 Video (*.mp4)|*.mp4", 0)
+              If filePath <> "" : LoadInputFile(filePath) : EndIf
+            EndIf
           Case #TRACK_SIZE : UpdateSizePreview()
           Case #TRACK_DIM : UpdateDimPreview()
           Case #CHK_REMOVE_AUDIO
-            If GetGadgetState(#CHK_REMOVE_AUDIO) = #PB_Checkbox_Checked
-              SetGadgetState(#CHK_NOISE_REDUCE, #PB_Checkbox_Unchecked)
-              DisableGadget(#CHK_NOISE_REDUCE, #True)
-            Else
-              DisableGadget(#CHK_NOISE_REDUCE, #False)
+            If evT = #PB_EventType_LeftClick
+              If GetFluentState(#CHK_REMOVE_AUDIO) = #PB_Checkbox_Checked
+                SetFluentState(#CHK_NOISE_REDUCE, #PB_Checkbox_Unchecked)
+                SetFluentCheckDisabled(#CHK_NOISE_REDUCE, #True)
+              Else
+                SetFluentCheckDisabled(#CHK_NOISE_REDUCE, #False)
+              EndIf
             EndIf
-          Case #BTN_REDUCE : DoReduce()
+          Case #BTN_REDUCE : If evT = #PB_EventType_LeftClick : DoReduce() : EndIf
           Case #BTN_OPEN_FOLDER_REDUCE : OpenFolder(gLastSavePathReduce)
           Case #BTN_PLAY_VIDEO
             If gLastSavePathReduce <> "" : RunProgram(gLastSavePathReduce, "", "") : EndIf
           
           ; --- Extract Audio ---
           Case #BTN_BROWSE_AUDIO
-            filePath = OpenFileRequester("Select Video File", "", "Video (*.mp4;*.mkv;*.avi;*.mov)|*.mp4;*.mkv;*.avi;*.mov|All (*.*)|*.*", 0)
-            If filePath <> "" : LoadAudioInputFile(filePath) : EndIf
-          Case #BTN_EXTRACT : DoExtractAudio()
+            If evT = #PB_EventType_LeftClick
+              filePath = OpenFileRequester("Select Video File", "", "Video (*.mp4;*.mkv;*.avi;*.mov)|*.mp4;*.mkv;*.avi;*.mov|All (*.*)|*.*", 0)
+              If filePath <> "" : LoadAudioInputFile(filePath) : EndIf
+            EndIf
+          Case #BTN_EXTRACT : If evT = #PB_EventType_LeftClick : DoExtractAudio() : EndIf
           Case #BTN_OPEN_FOLDER_AUDIO : OpenFolder(gLastSavePathAudio)
           Case #BTN_PLAY_AUDIO
             If gLastSavePathAudio <> "" : RunProgram(gLastSavePathAudio, "", "") : EndIf
           
           ; --- Audio Convert ---
-          Case #BTN_BROWSE_AC : LoadAudioConvertInput()
-          Case #BTN_AC_CONVERT : DoAudioConvert()
+          Case #BTN_BROWSE_AC : If evT = #PB_EventType_LeftClick : LoadAudioConvertInput() : EndIf
+          Case #BTN_AC_CONVERT : If evT = #PB_EventType_LeftClick : DoAudioConvert() : EndIf
           Case #BTN_OPEN_FOLDER_AC : OpenFolder(gACLastSavePath)
             
           ; --- Image Convert ---
           Case #COMBO_IMG_MODE : OnImgModeChange()
-          Case #BTN_BROWSE_IMG : LoadImageInput()
+          Case #BTN_BROWSE_IMG : If evT = #PB_EventType_LeftClick : LoadImageInput() : EndIf
           Case #TRACK_IMG_QUALITY : UpdateImgQualityLabel()
-          Case #BTN_IMG_CONVERT : DoImageConvert()
+          Case #BTN_IMG_CONVERT : If evT = #PB_EventType_LeftClick : DoImageConvert() : EndIf
           Case #BTN_OPEN_FOLDER_IMG : OpenFolder(gImgLastSavePath)
           
           ; --- Image Size ---
           Case #COMBO_IMGSZ_MODE : OnImgSzModeChange()
-          Case #BTN_BROWSE_IMGSZ : LoadImgSzInput()
+          Case #BTN_BROWSE_IMGSZ : If evT = #PB_EventType_LeftClick : LoadImgSzInput() : EndIf
           Case #TRACK_IMGSZ_SCALE : UpdateImgSzPreview()
           Case #TRACK_IMGSZ_QUALITY
-            SetGadgetText(#TXT_IMGSZ_QUALITY_VAL, Str(GetGadgetState(#TRACK_IMGSZ_QUALITY)) + "%")
+            SetGadgetText(#TXT_IMGSZ_QUALITY_VAL, Str(GetFluentState(#TRACK_IMGSZ_QUALITY)) + "%")
           Case #STR_IMGSZ_W : UpdateImgSzFromWidth()
           Case #STR_IMGSZ_H : UpdateImgSzFromHeight()
-          Case #BTN_IMGSZ_RESIZE : DoImageResize()
+          Case #BTN_IMGSZ_RESIZE : If evT = #PB_EventType_LeftClick : DoImageResize() : EndIf
           Case #BTN_OPEN_FOLDER_IMGSZ : OpenFolder(gImgSzLastSavePath)
           
           ; --- Merge Audio ---
           Case #COMBO_MA_MODE : OnMAModeChange()
-          Case #BTN_MA_BROWSE : LoadMAInput()
-          Case #BTN_MA_MERGE : DoMergeAudio()
-          Case #BTN_OPEN_FOLDER_MA : OpenFolder(gMALastSavePath)
-          Case #BTN_MA_MOVE_UP : MoveAudioItemUp()
-          Case #BTN_MA_MOVE_DOWN : MoveAudioItemDown()
-          Case #BTN_MA_REMOVE_ITEM : RemoveSelectedAudioItem()
-          Case #BTN_MA_RELOAD_LIST : ReloadAudioFolder()
-          Case #BTN_MA_SORT_AZ : DoAudioSortToggle()
+          Case #BTN_MA_BROWSE : If evT = #PB_EventType_LeftClick : LoadMAInput() : EndIf
+          Case #BTN_MA_MERGE : If evT = #PB_EventType_LeftClick : DoMergeAudio() : EndIf
+          Case #BTN_OPEN_FOLDER_MA : If evT = #PB_EventType_LeftClick : OpenFolder(gMALastSavePath) : EndIf
+          Case #BTN_MA_MOVE_UP : If evT = #PB_EventType_LeftClick : MoveAudioItemUp() : EndIf
+          Case #BTN_MA_MOVE_DOWN : If evT = #PB_EventType_LeftClick : MoveAudioItemDown() : EndIf
+          Case #BTN_MA_REMOVE_ITEM : If evT = #PB_EventType_LeftClick : RemoveSelectedAudioItem() : EndIf
+          Case #BTN_MA_RELOAD_LIST : If evT = #PB_EventType_LeftClick : ReloadAudioFolder() : EndIf
+          Case #BTN_MA_SORT_AZ : If evT = #PB_EventType_LeftClick : DoAudioSortToggle() : EndIf
           Case #LIST_MA_FILES
-            If EventType() = #PB_EventType_LeftDoubleClick
+            If evT = #PB_EventType_LeftDoubleClick
               PlaySelectedAudio()
             EndIf
           
@@ -1343,6 +1466,23 @@ DataSection
   IncludeBinary "icons\audio.png"
   IconImage:
   IncludeBinary "icons\image.png"
+  Nav0:    : IncludeBinary "icons\nav_video_library.png"
+  Nav0Act: : IncludeBinary "icons\nav_video_library_act.png"
+  Nav1:    : IncludeBinary "icons\nav_compress.png"
+  Nav1Act: : IncludeBinary "icons\nav_compress_act.png"
+  Nav2:    : IncludeBinary "icons\nav_queue_music.png"
+  Nav2Act: : IncludeBinary "icons\nav_queue_music_act.png"
+  Nav3:    : IncludeBinary "icons\nav_audio_file.png"
+  Nav3Act: : IncludeBinary "icons\nav_audio_file_act.png"
+  Nav4:    : IncludeBinary "icons\nav_graphic_eq.png"
+  Nav4Act: : IncludeBinary "icons\nav_graphic_eq_act.png"
+  Nav5:    : IncludeBinary "icons\nav_transform.png"
+  Nav5Act: : IncludeBinary "icons\nav_transform_act.png"
+  Nav6:    : IncludeBinary "icons\nav_photo_size_select_large.png"
+  Nav6Act: : IncludeBinary "icons\nav_photo_size_select_large_act.png"
+  FontInterReg:  : IncludeBinary "fonts\Inter-Regular.ttf"  : FontInterRegEnd:
+  FontInterSemi: : IncludeBinary "fonts\Inter-SemiBold.ttf" : FontInterSemiEnd:
+  FontInterBold: : IncludeBinary "fonts\Inter-Bold.ttf"     : FontInterBoldEnd:
 EndDataSection
 
 

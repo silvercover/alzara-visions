@@ -90,11 +90,12 @@ EndProcedure
 ; =====================================================================
 Procedure PopulateImgFileList()
   Protected i, fSize.q
-  ClearGadgetItems(#LIST_IMG_FILES)
+  FluentTableClear(#LIST_IMG_FILES)
   For i = 0 To gImgFileCount - 1
     fSize = FileSize(gImgFiles(i))
-    AddGadgetItem(#LIST_IMG_FILES, -1, Str(i + 1) + Chr(10) + GetFilePart(gImgFiles(i)) + Chr(10) + FormatFileSize(fSize))
+    FluentTableAddRow(#LIST_IMG_FILES, Str(i + 1), GetFilePart(gImgFiles(i)), FormatFileSize(fSize))
   Next
+  DrawFluentTable(#LIST_IMG_FILES)
 EndProcedure
 
 ; =====================================================================
@@ -227,11 +228,11 @@ Procedure DoImageConvert()
   Protected progressPct
   
   formatIdx = GetGadgetState(#COMBO_IMG_FORMAT)
-  quality = GetGadgetState(#TRACK_IMG_QUALITY)
+  quality = GetFluentState(#TRACK_IMG_QUALITY)
   outExt = GetImgOutputExt(formatIdx)
   
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_IMG, 0)
+  SetFluentState(#PROG_IMG, 0)
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
   gImgCancelled = #False : gImgLastSavePath = ""
   
@@ -248,7 +249,7 @@ Procedure DoImageConvert()
     baseName = GetFilePart(gImgInputPath, #PB_FileSystem_NoExtension)
     baseFolder = GetPathPart(gImgInputPath)
     
-    If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_IMG) = #PB_Checkbox_Checked)
+    If Bool(GetFluentState(#CHK_CUSTOM_SAVE_IMG) = #PB_Checkbox_Checked)
       savePath = SaveFileRequester("Save Image As...", baseFolder + baseName + "." + outExt, UCase(outExt) + " (*." + outExt + ")|*." + outExt, 0)
       If savePath = "" : ProcedureReturn : EndIf
     Else
@@ -258,11 +259,11 @@ Procedure DoImageConvert()
     DisableGadget(#BTN_IMG_CONVERT, #True) : DisableGadget(#BTN_BROWSE_IMG, #True)
     HideGadget(#BTN_CANCEL_IMG, #False)
     SetGadgetText(#TXT_STATUS_IMG, "Converting...")
-    SetGadgetState(#PROG_IMG, 50)
+    SetFluentState(#PROG_IMG, 50)
     
     If ConvertSingleImage(gImgInputPath, savePath, formatIdx, quality)
       gImgLastSavePath = savePath
-      SetGadgetState(#PROG_IMG, 100)
+      SetFluentState(#PROG_IMG, 100)
       SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 160, 0))
       SetGadgetText(#TXT_STATUS_IMG, "By the Great Alzara!  (" + FormatFileSize(FileSize(savePath)) + ")")
       HideGadget(#BTN_OPEN_FOLDER_IMG, #False)
@@ -302,7 +303,7 @@ Procedure DoImageConvert()
     Protected origSize.q, newSize.q, targetDir.s
     
     ; Determine output folder
-    If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_IMG) = #PB_Checkbox_Checked)
+    If Bool(GetFluentState(#CHK_CUSTOM_SAVE_IMG) = #PB_Checkbox_Checked)
       Protected defaultSaveDir.s = gImgFolderPath
       If defaultSaveDir = "" And fileCount > 0
         defaultSaveDir = GetPathPart(gImgFiles(0))
@@ -338,22 +339,22 @@ Procedure DoImageConvert()
         outputFile = targetDir + baseName + "_converted." + outExt
       EndIf
       
-      SetGadgetItemText(#LIST_IMG_FILES, i, FormatFileSize(origSize) + " -> Converting...", 2)
+      FluentTableSetCell(#LIST_IMG_FILES, i, 2, FormatFileSize(origSize) + " -> Converting...")
       progressPct = Int((i + 1) * 100.0 / fileCount)
-      SetGadgetState(#PROG_IMG, progressPct)
+      SetFluentState(#PROG_IMG, progressPct)
       SetGadgetText(#TXT_STATUS_IMG, "Converting " + Str(i + 1) + " of " + Str(fileCount) + "... (" + GetFilePart(inputFile) + ")")
       
       If ConvertSingleImage(inputFile, outputFile, formatIdx, quality)
         successCount + 1
         gImgLastSavePath = outputFile
         newSize = FileSize(outputFile)
-        SetGadgetItemText(#LIST_IMG_FILES, i, FormatSizeChange(origSize, newSize), 2)
+        FluentTableSetCell(#LIST_IMG_FILES, i, 2, FormatSizeChange(origSize, newSize))
       Else
         If gImgCancelled
-          SetGadgetItemText(#LIST_IMG_FILES, i, FormatFileSize(origSize) + " -> Cancelled", 2)
+          FluentTableSetCell(#LIST_IMG_FILES, i, 2, FormatFileSize(origSize) + " -> Cancelled")
         Else
           failCount + 1
-          SetGadgetItemText(#LIST_IMG_FILES, i, FormatFileSize(origSize) + " -> Failed", 2)
+          FluentTableSetCell(#LIST_IMG_FILES, i, 2, FormatFileSize(origSize) + " -> Failed")
           WriteLog("ImgConvert FAIL: " + inputFile)
         EndIf
       EndIf
@@ -363,7 +364,7 @@ Procedure DoImageConvert()
       SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(200, 0, 0))
       SetGadgetText(#TXT_STATUS_IMG, "Cancelled! Converted " + Str(successCount) + " of " + Str(fileCount) + " files.")
     Else
-      SetGadgetState(#PROG_IMG, 100)
+      SetFluentState(#PROG_IMG, 100)
       SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 160, 0))
       Protected resultMsg.s = "By the Great Alzara!  (" + Str(successCount) + " converted"
       If failCount > 0 : resultMsg + ", " + Str(failCount) + " failed" : EndIf
@@ -387,7 +388,7 @@ Procedure LoadImageSingleFile(path.s)
   Protected info.s
   SetGadgetState(#COMBO_IMG_MODE, 0)
   HideGadget(#LIST_IMG_FILES, #True)
-  ClearGadgetItems(#LIST_IMG_FILES)
+  FluentTableClear(#LIST_IMG_FILES)
   gImgInputPath = path
   gImgFolderPath = ""
   gImgFileCount = 0
@@ -398,7 +399,7 @@ Procedure LoadImageSingleFile(path.s)
   DisableGadget(#BTN_IMG_CONVERT, #False)
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
   SetGadgetText(#TXT_STATUS_IMG, "Ready. Click Convert.")
-  SetGadgetState(#PROG_IMG, 0)
+  SetFluentState(#PROG_IMG, 0)
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
 EndProcedure
 
@@ -427,7 +428,7 @@ Procedure LoadImageFolderPath(path.s)
     SetGadgetText(#TXT_STATUS_IMG, "No supported images found.")
   EndIf
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_IMG, 0)
+  SetFluentState(#PROG_IMG, 0)
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
 EndProcedure
 
@@ -496,7 +497,7 @@ Procedure HandleImageDrop(dropFiles.s)
   DisableGadget(#BTN_IMG_CONVERT, #False)
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
   SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(validCount) + " file(s) to convert.")
-  SetGadgetState(#PROG_IMG, 0)
+  SetFluentState(#PROG_IMG, 0)
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
 EndProcedure
 
@@ -546,7 +547,7 @@ Procedure LoadImageInput()
     DisableGadget(#BTN_IMG_CONVERT, #False)
     SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
     SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(count) + " file(s) to convert.")
-    SetGadgetState(#PROG_IMG, 0)
+    SetFluentState(#PROG_IMG, 0)
     HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
   EndIf
 EndProcedure
@@ -555,7 +556,7 @@ EndProcedure
 ; UpdateImgQualityLabel
 ; =====================================================================
 Procedure UpdateImgQualityLabel()
-  SetGadgetText(#TXT_IMG_QUALITY_VAL, Str(GetGadgetState(#TRACK_IMG_QUALITY)) + "%")
+  SetGadgetText(#TXT_IMG_QUALITY_VAL, Str(GetFluentState(#TRACK_IMG_QUALITY)) + "%")
 EndProcedure
 
 ; =====================================================================
@@ -565,10 +566,10 @@ Procedure OnImgModeChange()
   SetGadgetText(#STR_IMG_INPUT, "")
   SetGadgetText(#TXT_IMG_INFO, "")
   SetGadgetText(#TXT_STATUS_IMG, "Ready. Select input and click Convert.")
-  SetGadgetState(#PROG_IMG, 0)
+  SetFluentState(#PROG_IMG, 0)
   DisableGadget(#BTN_IMG_CONVERT, #True)
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
-  ClearGadgetItems(#LIST_IMG_FILES)
+  FluentTableClear(#LIST_IMG_FILES)
   If GetGadgetState(#COMBO_IMG_MODE) = 0
     HideGadget(#LIST_IMG_FILES, #True)
   Else

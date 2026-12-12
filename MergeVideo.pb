@@ -1,7 +1,7 @@
 ﻿; ======================================================================
 ; Module : MergeVideo.pb
-; Version: 1.4
-; Purpose: Merge multiple MP4 files from a folder
+; Version: 1.6
+; Purpose: Merge multiple MP4 files (Single, Folder, or Multiple Files)
 ; ======================================================================
 
 Global Dim gFiles.s(0)
@@ -13,7 +13,7 @@ Global gShlwapi = 0
 Global gSortAscending = #True
 
 ; =====================================================================
-; LEVEL 0: No dependencies
+; LEVEL 0: Shared helpers
 ; =====================================================================
 Procedure NaturalCompare(a.s, b.s)
   Protected result
@@ -43,46 +43,40 @@ Procedure.s FileSizeStr(bytes.q)
   Else : ProcedureReturn Str(bytes) + " B" : EndIf
 EndProcedure
 
-; =====================================================================
-; ForceSelectItem: force highlight using Windows API
-; =====================================================================
 Procedure ForceSelectItem(gadget, index)
-  Protected hwnd = GadgetID(gadget)
-  Protected lvi.LVITEM
-  
-  ; First deselect all
-  lvi\stateMask = #LVIS_SELECTED | #LVIS_FOCUSED
-  lvi\state = 0
-  SendMessage_(hwnd, #LVM_SETITEMSTATE, -1, @lvi)
-  
-  ; Now select and focus the target item
-  lvi\stateMask = #LVIS_SELECTED | #LVIS_FOCUSED
-  lvi\state = #LVIS_SELECTED | #LVIS_FOCUSED
-  SendMessage_(hwnd, #LVM_SETITEMSTATE, index, @lvi)
-  
-  ; Ensure visible
-  SendMessage_(hwnd, #LVM_ENSUREVISIBLE, index, #False)
+  FluentTableSetSelected(gadget, index)
+EndProcedure
+
+Procedure IsVideoMergeSupported(fileName.s)
+  Protected ext.s = LCase(GetExtensionPart(fileName))
+  If ext = "mp4" Or ext = "m4v" Or ext = "mov" Or ext = "mkv"
+    ProcedureReturn #True
+  EndIf
+  ProcedureReturn #False
 EndProcedure
 
 ; =====================================================================
-; LEVEL 1: Sort functions (depend on NaturalCompare, HasNumber)
+; LEVEL 1: Sort functions
 ; =====================================================================
 Procedure SortFilesNatural()
   If gFileCount < 2 : ProcedureReturn : EndIf
   Protected i, j, tmp.s
   Protected aHas, bHas, doSwap, cmp
+  Protected nameA.s, nameB.s
   For i = 0 To gFileCount - 2
     For j = 0 To gFileCount - 2 - i
-      aHas = HasNumber(gFiles(j))
-      bHas = HasNumber(gFiles(j + 1))
+      nameA = GetFilePart(gFiles(j))
+      nameB = GetFilePart(gFiles(j + 1))
+      aHas = HasNumber(nameA)
+      bHas = HasNumber(nameB)
       doSwap = #False
       If aHas And bHas
-        cmp = NaturalCompare(gFiles(j), gFiles(j + 1))
+        cmp = NaturalCompare(nameA, nameB)
         If cmp > 0 : doSwap = #True : EndIf
       ElseIf aHas = #False And bHas
         doSwap = #True
       ElseIf aHas = #False And bHas = #False
-        cmp = NaturalCompare(gFiles(j), gFiles(j + 1))
+        cmp = NaturalCompare(nameA, nameB)
         If cmp > 0 : doSwap = #True : EndIf
       EndIf
       If doSwap
@@ -97,7 +91,7 @@ Procedure SortFilesAZ()
   Protected i, j, tmp.s, cmp
   For i = 0 To gFileCount - 2
     For j = 0 To gFileCount - 2 - i
-      cmp = NaturalCompare(gFiles(j), gFiles(j + 1))
+      cmp = NaturalCompare(GetFilePart(gFiles(j)), GetFilePart(gFiles(j + 1)))
       If cmp > 0
         tmp = gFiles(j) : gFiles(j) = gFiles(j + 1) : gFiles(j + 1) = tmp
       EndIf
@@ -119,65 +113,56 @@ EndProcedure
 ; =====================================================================
 ; LEVEL 2: UI helpers
 ; =====================================================================
-Procedure ApplyAlternateColors()
-  Protected i
-  For i = 0 To CountGadgetItems(#LIST_VIDEOS) - 1
-    If i % 2 = 0
-      SetGadgetItemColor(#LIST_VIDEOS, i, #PB_Gadget_BackColor, RGB(255, 255, 255))
-    Else
-      SetGadgetItemColor(#LIST_VIDEOS, i, #PB_Gadget_BackColor, RGB(240, 240, 240))
-    EndIf
-  Next
-EndProcedure
-
 Procedure UpdateSortButton()
   If gSortAscending
-    SetGadgetText(#BTN_SORT_AZ, "A" + Chr($2193))
-    SetGadgetColor(#BTN_SORT_AZ, #PB_Gadget_BackColor, RGB(200, 230, 255))
+    gFluentBtns(Str(#BTN_SORT_AZ))\text = "Sort A-Z"
   Else
-    SetGadgetText(#BTN_SORT_AZ, "Z" + Chr($2193))
-    SetGadgetColor(#BTN_SORT_AZ, #PB_Gadget_BackColor, RGB(255, 220, 200))
+    gFluentBtns(Str(#BTN_SORT_AZ))\text = "Sort Z-A"
   EndIf
+  DrawFluentButton(#BTN_SORT_AZ)
 EndProcedure
 
 Procedure ResetSortButton()
   gSortAscending = #True
-  SetGadgetText(#BTN_SORT_AZ, "A" + Chr($2193))
-  SetGadgetColor(#BTN_SORT_AZ, #PB_Gadget_BackColor, RGB(240, 240, 240))
+  If FindMapElement(gFluentBtns(), Str(#BTN_SORT_AZ))
+    gFluentBtns()\text = "Sort A-Z"
+    DrawFluentButton(#BTN_SORT_AZ)
+  EndIf
+EndProcedure
+
+Procedure UpdateMVSummary()
+  Protected i, totalBytes.q = 0, fSize.q
+  For i = 0 To gFileCount - 1
+    fSize = FileSize(gFiles(i))
+    If fSize > 0 : totalBytes + fSize : EndIf
+  Next
+  If gFileCount = 0
+    SetGadgetText(#TXT_MV_SUMMARY, "0 files")
+  Else
+    SetGadgetText(#TXT_MV_SUMMARY, Str(gFileCount) + " file(s) (" + FileSizeStr(totalBytes) + ")")
+  EndIf
 EndProcedure
 
 Procedure RebuildList()
-  Protected i
-  Protected fSize.q
-  ClearGadgetItems(#LIST_VIDEOS)
+  Protected i, fSize.q
+  FluentTableClear(#LIST_VIDEOS)
   For i = 0 To gFileCount - 1
-    fSize = FileSize(gSourceFolder + gFiles(i))
-    AddGadgetItem(#LIST_VIDEOS, -1, Str(i + 1) + Chr(10) + gFiles(i) + Chr(10) + FileSizeStr(fSize))
+    fSize = FileSize(gFiles(i))
+    FluentTableAddRow(#LIST_VIDEOS, Str(i + 1), GetFilePart(gFiles(i)), FileSizeStr(fSize))
   Next
-  ApplyAlternateColors()
+  DrawFluentTable(#LIST_VIDEOS)
+  UpdateMVSummary()
 EndProcedure
 
 Procedure SwapListItems(idxA, idxB)
   If idxA < 0 Or idxA >= gFileCount : ProcedureReturn : EndIf
   If idxB < 0 Or idxB >= gFileCount : ProcedureReturn : EndIf
-  Protected fSizeA.q = FileSize(gSourceFolder + gFiles(idxA))
-  Protected fSizeB.q = FileSize(gSourceFolder + gFiles(idxB))
-  SetGadgetItemText(#LIST_VIDEOS, idxA, Str(idxA + 1), 0)
-  SetGadgetItemText(#LIST_VIDEOS, idxA, gFiles(idxA), 1)
-  SetGadgetItemText(#LIST_VIDEOS, idxA, FileSizeStr(fSizeA), 2)
-  SetGadgetItemText(#LIST_VIDEOS, idxB, Str(idxB + 1), 0)
-  SetGadgetItemText(#LIST_VIDEOS, idxB, gFiles(idxB), 1)
-  SetGadgetItemText(#LIST_VIDEOS, idxB, FileSizeStr(fSizeB), 2)
-  If idxA % 2 = 0
-    SetGadgetItemColor(#LIST_VIDEOS, idxA, #PB_Gadget_BackColor, RGB(255, 255, 255))
-  Else
-    SetGadgetItemColor(#LIST_VIDEOS, idxA, #PB_Gadget_BackColor, RGB(240, 240, 240))
-  EndIf
-  If idxB % 2 = 0
-    SetGadgetItemColor(#LIST_VIDEOS, idxB, #PB_Gadget_BackColor, RGB(255, 255, 255))
-  Else
-    SetGadgetItemColor(#LIST_VIDEOS, idxB, #PB_Gadget_BackColor, RGB(240, 240, 240))
-  EndIf
+  Protected fSizeA.q = FileSize(gFiles(idxA))
+  Protected fSizeB.q = FileSize(gFiles(idxB))
+  FluentTableSetCell(#LIST_VIDEOS, idxA, 1, GetFilePart(gFiles(idxA)))
+  FluentTableSetCell(#LIST_VIDEOS, idxA, 2, FileSizeStr(fSizeA))
+  FluentTableSetCell(#LIST_VIDEOS, idxB, 1, GetFilePart(gFiles(idxB)))
+  FluentTableSetCell(#LIST_VIDEOS, idxB, 2, FileSizeStr(fSizeB))
 EndProcedure
 
 ; =====================================================================
@@ -186,14 +171,21 @@ EndProcedure
 Procedure ScanFolder(folder.s)
   Protected dir, count, idx, i
   Protected unnumberedCount = 0, warnMsg.s
-  Protected fSize.q
   Protected fileName.s, lowerName.s
   
-  gFileCount = 0 : ReDim gFiles(0) : ClearGadgetItems(#LIST_VIDEOS)
-  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_MERGE, 0) : DisableGadget(#BTN_MERGE, #True)
+  If Right(folder, 1) <> "\" And Right(folder, 1) <> "/"
+    folder + "\"
+  EndIf
+  SetGadgetState(#COMBO_MV_MODE, 1)
+  gSourceFolder = folder
+  SetGadgetText(#STR_FOLDER, gSourceFolder)
+  
+  gFileCount = 0 : ReDim gFiles(0) : FluentTableClear(#LIST_VIDEOS)
+  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
+  SetFluentState(#PROG_MERGE, 0) : DisableGadget(#BTN_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MERGE, #True) : gLastSavePathMerge = ""
   ResetSortButton()
+  UpdateMVSummary()
   
   count = 0
   dir = ExamineDirectory(#PB_Any, folder, "*.mp4")
@@ -218,7 +210,7 @@ Procedure ScanFolder(folder.s)
         fileName = DirectoryEntryName(dir)
         lowerName = LCase(fileName)
         If lowerName <> "merged_video.mp4" And Right(lowerName, 12) <> "_reduced.mp4"
-          gFiles(idx) = fileName : idx + 1
+          gFiles(idx) = folder + fileName : idx + 1
         EndIf
       EndIf
     Wend
@@ -226,20 +218,17 @@ Procedure ScanFolder(folder.s)
   EndIf
   
   SortFilesNatural()
+  RebuildList()
   
   For i = 0 To gFileCount - 1
-    fSize = FileSize(folder + gFiles(i))
-    AddGadgetItem(#LIST_VIDEOS, -1, Str(i + 1) + Chr(10) + gFiles(i) + Chr(10) + FileSizeStr(fSize))
-    If HasNumber(gFiles(i)) = #False : unnumberedCount + 1 : EndIf
+    If HasNumber(GetFilePart(gFiles(i))) = #False : unnumberedCount + 1 : EndIf
   Next
   
-  ApplyAlternateColors()
   DisableGadget(#BTN_MERGE, #False)
   
   If unnumberedCount > 0
     warnMsg = "Found " + Str(gFileCount) + " file(s). "
-    warnMsg + Str(unnumberedCount) + " file(s) have no number and were placed at the end. "
-    warnMsg + "Please verify the order."
+    warnMsg + Str(unnumberedCount) + " file(s) have no number and were placed at the end."
     SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, RGB(180, 120, 0))
     SetGadgetText(#TXT_STATUS_MERGE, warnMsg)
   Else
@@ -247,30 +236,174 @@ Procedure ScanFolder(folder.s)
   EndIf
 EndProcedure
 
+Procedure LoadMVSingleFile(path.s)
+  SetGadgetState(#COMBO_MV_MODE, 0)
+  gFileCount = 1
+  ReDim gFiles(0)
+  gFiles(0) = path
+  gSourceFolder = GetPathPart(path)
+  SetGadgetText(#STR_FOLDER, path)
+  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
+  SetFluentState(#PROG_MERGE, 0)
+  HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
+  gLastSavePathMerge = ""
+  ResetSortButton()
+  RebuildList()
+  DisableGadget(#BTN_MERGE, #False)
+  SetGadgetText(#TXT_STATUS_MERGE, "Loaded 1 video file. Click Start Merge.")
+EndProcedure
+
+Procedure OnMVModeChange()
+  SetGadgetText(#STR_FOLDER, "")
+  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
+  SetGadgetText(#TXT_STATUS_MERGE, "Ready. Select input and click Start Merge.")
+  SetFluentState(#PROG_MERGE, 0)
+  DisableGadget(#BTN_MERGE, #True)
+  HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
+  FluentTableClear(#LIST_VIDEOS)
+  ResetSortButton()
+  gFileCount = 0 : gSourceFolder = "" : gLastSavePathMerge = ""
+  ReDim gFiles(0)
+  UpdateMVSummary()
+EndProcedure
+
+Procedure LoadMVInput()
+  Protected mode = GetGadgetState(#COMBO_MV_MODE)
+  Protected path.s, count = 0
+  Protected NewList selectedFiles.s()
+  Protected filter.s = "Video Files (*.mp4;*.m4v;*.mov;*.mkv)|*.mp4;*.m4v;*.mov;*.mkv|All (*.*)|*.*"
+  
+  If mode = 0
+    path = OpenFileRequester("Select Video File", "", filter, 0)
+    If path = "" : ProcedureReturn : EndIf
+    If IsVideoMergeSupported(path)
+      LoadMVSingleFile(path)
+    Else
+      MessageRequester("Alzara Vision", "Unsupported video format: " + GetFilePart(path))
+    EndIf
+  ElseIf mode = 1
+    path = PathRequester("Select folder with MP4 parts", "")
+    If path = "" : ProcedureReturn : EndIf
+    ScanFolder(path)
+  Else
+    path = OpenFileRequester("Select Video Files", "", filter, 0, #PB_Requester_MultiSelection)
+    While path <> ""
+      If IsVideoMergeSupported(path)
+        AddElement(selectedFiles())
+        selectedFiles() = path
+        count + 1
+      EndIf
+      path = NextSelectedFileName()
+    Wend
+    If count = 0 : ProcedureReturn : EndIf
+    
+    ReDim gFiles(count - 1)
+    gFileCount = count
+    Protected idx = 0
+    ForEach selectedFiles()
+      gFiles(idx) = selectedFiles()
+      idx + 1
+    Next
+    gSourceFolder = GetPathPart(gFiles(0))
+    SetGadgetText(#STR_FOLDER, Str(count) + " file(s) selected")
+    SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
+    SetFluentState(#PROG_MERGE, 0)
+    HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
+    gLastSavePathMerge = ""
+    ResetSortButton()
+    SortFilesNatural()
+    RebuildList()
+    DisableGadget(#BTN_MERGE, #False)
+    SetGadgetText(#TXT_STATUS_MERGE, "Loaded " + Str(count) + " video file(s). Check order, then Start Merge.")
+  EndIf
+EndProcedure
+
+Procedure HandleMergeVideoDrop(dropFiles.s)
+  Protected totalItems = CountString(dropFiles, #LF$) + 1
+  Protected i, item.s
+  Protected nonEmptyCount = 0, validCount = 0
+  Protected singleItem.s = ""
+  
+  For i = 1 To totalItems
+    item = Trim(StringField(dropFiles, i, #LF$), Chr(13))
+    If item <> ""
+      nonEmptyCount + 1
+      If nonEmptyCount = 1 : singleItem = item : EndIf
+    EndIf
+  Next
+  
+  If nonEmptyCount = 0 : ProcedureReturn : EndIf
+  
+  If nonEmptyCount = 1
+    If FileSize(singleItem) = -2
+      ScanFolder(singleItem)
+      ProcedureReturn
+    ElseIf FileSize(singleItem) >= 0
+      If IsVideoMergeSupported(singleItem)
+        LoadMVSingleFile(singleItem)
+      Else
+        MessageRequester("Alzara Vision", "Unsupported video format: " + GetFilePart(singleItem))
+      EndIf
+      ProcedureReturn
+    EndIf
+  EndIf
+  
+  ReDim gFiles(nonEmptyCount - 1)
+  gFileCount = 0
+  For i = 1 To totalItems
+    item = Trim(StringField(dropFiles, i, #LF$), Chr(13))
+    If item <> "" And FileSize(item) >= 0 And IsVideoMergeSupported(item)
+      gFiles(validCount) = item
+      validCount + 1
+    EndIf
+  Next
+  
+  If validCount = 0
+    ReDim gFiles(0)
+    MessageRequester("Alzara Vision", "Please drag and drop a folder or supported video files.")
+    ProcedureReturn
+  EndIf
+  
+  gFileCount = validCount
+  ReDim gFiles(validCount - 1)
+  gSourceFolder = GetPathPart(gFiles(0))
+  SetGadgetState(#COMBO_MV_MODE, 2)
+  SetGadgetText(#STR_FOLDER, Str(validCount) + " file(s) selected")
+  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
+  SetFluentState(#PROG_MERGE, 0)
+  HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
+  gLastSavePathMerge = ""
+  ResetSortButton()
+  SortFilesNatural()
+  RebuildList()
+  DisableGadget(#BTN_MERGE, #False)
+  SetGadgetText(#TXT_STATUS_MERGE, "Loaded " + Str(validCount) + " video file(s). Check order, then Start Merge.")
+EndProcedure
+
 Procedure MoveItemUp()
-  Protected sel = GetGadgetState(#LIST_VIDEOS)
+  Protected sel = FluentTableGetSelected(#LIST_VIDEOS)
   If sel <= 0 Or sel >= gFileCount : ProcedureReturn : EndIf
   Protected tmp.s = gFiles(sel)
   gFiles(sel) = gFiles(sel - 1)
   gFiles(sel - 1) = tmp
   SwapListItems(sel - 1, sel)
-  ForceSelectItem(#LIST_VIDEOS, sel - 1)
+  FluentTableSetSelected(#LIST_VIDEOS, sel - 1)
   ResetSortButton()
 EndProcedure
 
 Procedure MoveItemDown()
-  Protected sel = GetGadgetState(#LIST_VIDEOS)
+  Protected sel = FluentTableGetSelected(#LIST_VIDEOS)
   If sel < 0 Or sel >= gFileCount - 1 : ProcedureReturn : EndIf
   Protected tmp.s = gFiles(sel)
   gFiles(sel) = gFiles(sel + 1)
   gFiles(sel + 1) = tmp
   SwapListItems(sel, sel + 1)
-  ForceSelectItem(#LIST_VIDEOS, sel + 1)
+  FluentTableSetSelected(#LIST_VIDEOS, sel + 1)
   ResetSortButton()
 EndProcedure
 
 Procedure RemoveSelectedItem()
-  Protected sel = GetGadgetState(#LIST_VIDEOS)
+  Protected sel = FluentTableGetSelected(#LIST_VIDEOS)
   If sel < 0 Or sel >= gFileCount : ProcedureReturn : EndIf
   Protected nextName.s = ""
   If sel < gFileCount - 1
@@ -288,7 +421,7 @@ Procedure RemoveSelectedItem()
   If nextName <> "" And gFileCount > 0
     For i = 0 To gFileCount - 1
       If gFiles(i) = nextName
-        ForceSelectItem(#LIST_VIDEOS, i)
+        FluentTableSetSelected(#LIST_VIDEOS, i)
         Break
       EndIf
     Next
@@ -302,34 +435,31 @@ Procedure RemoveSelectedItem()
 EndProcedure
 
 Procedure ReloadFolder()
-  If gSourceFolder <> "" : ScanFolder(gSourceFolder) : EndIf
+  If gSourceFolder <> "" And GetGadgetState(#COMBO_MV_MODE) = 1
+    ScanFolder(gSourceFolder)
+  EndIf
 EndProcedure
 
 Procedure PlaySelectedVideo()
-  Protected sel = GetGadgetState(#LIST_VIDEOS)
+  Protected sel = FluentTableGetSelected(#LIST_VIDEOS)
   If sel >= 0 And sel < gFileCount
-    Protected filePath.s = gSourceFolder + gFiles(sel)
+    Protected filePath.s = gFiles(sel)
     If FileSize(filePath) > 0 : RunProgram(filePath, "", "") : EndIf
   EndIf
 EndProcedure
 
-; =====================================================================
-; DoSortToggle: toggle between A->Z and Z->A
-; =====================================================================
 Procedure DoSortToggle()
   If gFileCount < 2 : ProcedureReturn : EndIf
   
   If gSortAscending
-    ; Currently ascending or default -> sort A->Z
     SortFilesAZ()
     gSortAscending = #False
-    SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, RGB(0, 0, 0))
+    SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
     SetGadgetText(#TXT_STATUS_MERGE, Str(gFileCount) + " file(s). Sorted A " + Chr($2192) + " Z.")
   Else
-    ; Currently A->Z -> reverse to Z->A
     ReverseFiles()
     gSortAscending = #True
-    SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, RGB(0, 0, 0))
+    SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
     SetGadgetText(#TXT_STATUS_MERGE, Str(gFileCount) + " file(s). Sorted Z " + Chr($2192) + " A.")
   EndIf
   
@@ -344,28 +474,37 @@ Procedure DoMerge()
   Protected savePath.s, listFile.s, fid, i, safePath.s
   Protected batFile.s, errFile.s, proc, ev, line.s
   Protected timeUs.d, timeSec.d
+  Protected defaultDir.s
   
-  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_MERGE, 0) : HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
+  If gFileCount = 0
+    MessageRequester("Alzara Vision", "Please select a folder or video files first.")
+    ProcedureReturn
+  EndIf
+  
+  defaultDir = gSourceFolder
+  If defaultDir = "" : defaultDir = GetPathPart(gFiles(0)) : EndIf
+  
+  SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
+  SetFluentState(#PROG_MERGE, 0) : HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
   gCancelledMerge = #False : gLastSavePathMerge = ""
   listFile = gTempDir + "alzara_concat.txt"
   
-  If GetGadgetState(#CHK_CUSTOM_SAVE) = #PB_Checkbox_Checked
-    savePath = SaveFileRequester("Save Merged Video As...", gSourceFolder + "Merged_Video.mp4", "MP4 (*.mp4)|*.mp4", 0)
+  If GetFluentState(#CHK_CUSTOM_SAVE) = #PB_Checkbox_Checked
+    savePath = SaveFileRequester("Save Merged Video As...", defaultDir + "Merged_Video.mp4", "MP4 (*.mp4)|*.mp4", 0)
     If savePath = "" : ProcedureReturn : EndIf
-  Else : savePath = gSourceFolder + "Merged_Video.mp4" : EndIf
+  Else : savePath = defaultDir + "Merged_Video.mp4" : EndIf
   
   fid = CreateFile(#PB_Any, listFile)
   If fid = 0 : MessageRequester("Error", "Cannot create temp file.") : ProcedureReturn : EndIf
   For i = 0 To gFileCount - 1
-    safePath = ReplaceString(gSourceFolder + gFiles(i), "\", "/")
+    safePath = ReplaceString(gFiles(i), "\", "/")
     WriteStringN(fid, "file '" + safePath + "'", #PB_UTF8)
   Next : CloseFile(fid)
   
   WriteLog("--- DoMerge ---")
   WriteLog("Concat: " + ReadEntireFile(listFile))
   
-  DisableGadget(#BTN_MERGE, #True) : DisableGadget(#BTN_BROWSE, #True)
+  DisableGadget(#BTN_MERGE, #True) : DisableGadget(#BTN_BROWSE, #True) : DisableGadget(#COMBO_MV_MODE, #True)
   DisableGadget(#BTN_MOVE_UP, #True) : DisableGadget(#BTN_MOVE_DOWN, #True)
   DisableGadget(#BTN_REMOVE_ITEM, #True) : DisableGadget(#BTN_RELOAD_LIST, #True)
   DisableGadget(#BTN_SORT_AZ, #True)
@@ -420,7 +559,7 @@ Procedure DoMerge()
     SetGadgetText(#TXT_STATUS_MERGE, "Error! Check log for details.")
     WriteLog("MERGE FAILED. stderr: " + errContent)
   Else
-    gLastSavePathMerge = savePath : SetGadgetState(#PROG_MERGE, 100)
+    gLastSavePathMerge = savePath : SetFluentState(#PROG_MERGE, 100)
     SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, RGB(0, 160, 0))
     SetGadgetText(#TXT_STATUS_MERGE, "By the Great Alzara!")
     HideGadget(#BTN_OPEN_FOLDER_MERGE, #False)
@@ -428,17 +567,10 @@ Procedure DoMerge()
   EndIf
   
   mergeUnlock:
-  DisableGadget(#BTN_MERGE, #False) : DisableGadget(#BTN_BROWSE, #False)
+  DisableGadget(#BTN_MERGE, #False) : DisableGadget(#BTN_BROWSE, #False) : DisableGadget(#COMBO_MV_MODE, #False)
   DisableGadget(#BTN_MOVE_UP, #False) : DisableGadget(#BTN_MOVE_DOWN, #False)
   DisableGadget(#BTN_REMOVE_ITEM, #False) : DisableGadget(#BTN_RELOAD_LIST, #False)
   DisableGadget(#BTN_SORT_AZ, #False)
   HideGadget(#BTN_CANCEL_MERGE, #True)
   DeleteFile(listFile) : DeleteFile(batFile) : DeleteFile(errFile)
 EndProcedure
-
-; IDE Options = PureBasic 6.20 (Windows - x64)
-; CursorPosition = 258
-; FirstLine = 248
-; Folding = ----
-; EnableXP
-; DPIAware

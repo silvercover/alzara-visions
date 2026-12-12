@@ -116,7 +116,7 @@ Procedure LoadAudioConvertInput()
   gACInputPath = path
   SetGadgetText(#STR_AC_INPUT, path)
   SetGadgetColor(#TXT_STATUS_AC, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_AC, 0)
+  SetFluentState(#PROG_AC, 0)
   HideGadget(#BTN_OPEN_FOLDER_AC, #True)
   
   SetGadgetText(#TXT_STATUS_AC, "Analyzing metadata...")
@@ -168,7 +168,7 @@ Procedure DoAudioConvert()
   Protected baseName.s = GetFilePart(gACInputPath, #PB_FileSystem_NoExtension)
   Protected baseFolder.s = GetPathPart(gACInputPath)
   
-  If Bool(GetGadgetState(#CHK_CUSTOM_SAVE_AC) = #PB_Checkbox_Checked)
+  If Bool(GetFluentState(#CHK_CUSTOM_SAVE_AC) = #PB_Checkbox_Checked)
     savePath = SaveFileRequester("Save Audio As...", baseFolder + baseName + "_converted." + ext, UCase(ext) + " (*." + ext + ")|*." + ext, 0)
     If savePath = "" : ProcedureReturn : EndIf
   Else
@@ -176,7 +176,7 @@ Procedure DoAudioConvert()
   EndIf
   
   SetGadgetColor(#TXT_STATUS_AC, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_AC, 0)
+  SetFluentState(#PROG_AC, 0)
   HideGadget(#BTN_OPEN_FOLDER_AC, #True)
   gACCancelled = #False : gACLastSavePath = ""
   
@@ -238,7 +238,7 @@ Procedure DoAudioConvert()
           progressPct = Int((currentTime / gACDuration) * 100.0)
           If progressPct > 100 : progressPct = 100 : EndIf
           If progressPct < 0 : progressPct = 0 : EndIf
-          SetGadgetState(#PROG_AC, progressPct)
+          SetFluentState(#PROG_AC, progressPct)
           timeDisp = Str(Int(currentTime / 60)) + "m " + Str(Int(currentTime) % 60) + "s"
           SetGadgetText(#TXT_STATUS_AC, "Converting... " + Str(progressPct) + "%  (" + timeDisp + ")")
         Else
@@ -259,7 +259,7 @@ Procedure DoAudioConvert()
     SetGadgetText(#TXT_STATUS_AC, "Operation Cancelled!") : Delay(500)
     If FileSize(savePath) >= 0 : DeleteFile(savePath) : EndIf
   Else
-    gACLastSavePath = savePath : SetGadgetState(#PROG_AC, 100)
+    gACLastSavePath = savePath : SetFluentState(#PROG_AC, 100)
     SetGadgetColor(#TXT_STATUS_AC, #PB_Gadget_FrontColor, RGB(0, 160, 0))
     Protected newSize.q = FileSize(savePath)
     SetGadgetText(#TXT_STATUS_AC, "By the Great Alzara!  (" + FormatFileSize(newSize) + ")")

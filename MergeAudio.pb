@@ -1,4 +1,4 @@
-; ======================================================================
+﻿; ======================================================================
 ; Module : MergeAudio.pb
 ; Version: 1.0
 ; Purpose: Merge multiple audio files from a folder or selection
@@ -81,42 +81,31 @@ EndProcedure
 ; =====================================================================
 ; UI helpers
 ; =====================================================================
-Procedure ApplyAudioAlternateColors()
-  Protected i
-  For i = 0 To CountGadgetItems(#LIST_MA_FILES) - 1
-    If i % 2 = 0
-      SetGadgetItemColor(#LIST_MA_FILES, i, #PB_Gadget_BackColor, RGB(255, 255, 255))
-    Else
-      SetGadgetItemColor(#LIST_MA_FILES, i, #PB_Gadget_BackColor, RGB(240, 240, 240))
-    EndIf
-  Next
-EndProcedure
-
 Procedure UpdateAudioSortButton()
   If gMASortAscending
-    SetGadgetText(#BTN_MA_SORT_AZ, "A" + Chr($2193))
-    SetGadgetColor(#BTN_MA_SORT_AZ, #PB_Gadget_BackColor, RGB(200, 230, 255))
+    gFluentBtns(Str(#BTN_MA_SORT_AZ))\text = "Sort A-Z"
   Else
-    SetGadgetText(#BTN_MA_SORT_AZ, "Z" + Chr($2193))
-    SetGadgetColor(#BTN_MA_SORT_AZ, #PB_Gadget_BackColor, RGB(255, 220, 200))
+    gFluentBtns(Str(#BTN_MA_SORT_AZ))\text = "Sort Z-A"
   EndIf
+  DrawFluentButton(#BTN_MA_SORT_AZ)
 EndProcedure
 
 Procedure ResetAudioSortButton()
   gMASortAscending = #True
-  SetGadgetText(#BTN_MA_SORT_AZ, "A" + Chr($2193))
-  SetGadgetColor(#BTN_MA_SORT_AZ, #PB_Gadget_BackColor, RGB(240, 240, 240))
+  If FindMapElement(gFluentBtns(), Str(#BTN_MA_SORT_AZ))
+    gFluentBtns()\text = "Sort A-Z"
+    DrawFluentButton(#BTN_MA_SORT_AZ)
+  EndIf
 EndProcedure
 
 Procedure RebuildAudioList()
-  Protected i
-  Protected fSize.q
-  ClearGadgetItems(#LIST_MA_FILES)
+  Protected i, fSize.q
+  FluentTableClear(#LIST_MA_FILES)
   For i = 0 To gMAFileCount - 1
     fSize = FileSize(gMAFiles(i))
-    AddGadgetItem(#LIST_MA_FILES, -1, Str(i + 1) + Chr(10) + GetFilePart(gMAFiles(i)) + Chr(10) + FileSizeStr(fSize))
+    FluentTableAddRow(#LIST_MA_FILES, Str(i + 1), GetFilePart(gMAFiles(i)), FileSizeStr(fSize))
   Next
-  ApplyAudioAlternateColors()
+  DrawFluentTable(#LIST_MA_FILES)
 EndProcedure
 
 Procedure SwapAudioListItems(idxA, idxB)
@@ -124,22 +113,10 @@ Procedure SwapAudioListItems(idxA, idxB)
   If idxB < 0 Or idxB >= gMAFileCount : ProcedureReturn : EndIf
   Protected fSizeA.q = FileSize(gMAFiles(idxA))
   Protected fSizeB.q = FileSize(gMAFiles(idxB))
-  SetGadgetItemText(#LIST_MA_FILES, idxA, Str(idxA + 1), 0)
-  SetGadgetItemText(#LIST_MA_FILES, idxA, GetFilePart(gMAFiles(idxA)), 1)
-  SetGadgetItemText(#LIST_MA_FILES, idxA, FileSizeStr(fSizeA), 2)
-  SetGadgetItemText(#LIST_MA_FILES, idxB, Str(idxB + 1), 0)
-  SetGadgetItemText(#LIST_MA_FILES, idxB, GetFilePart(gMAFiles(idxB)), 1)
-  SetGadgetItemText(#LIST_MA_FILES, idxB, FileSizeStr(fSizeB), 2)
-  If idxA % 2 = 0
-    SetGadgetItemColor(#LIST_MA_FILES, idxA, #PB_Gadget_BackColor, RGB(255, 255, 255))
-  Else
-    SetGadgetItemColor(#LIST_MA_FILES, idxA, #PB_Gadget_BackColor, RGB(240, 240, 240))
-  EndIf
-  If idxB % 2 = 0
-    SetGadgetItemColor(#LIST_MA_FILES, idxB, #PB_Gadget_BackColor, RGB(255, 255, 255))
-  Else
-    SetGadgetItemColor(#LIST_MA_FILES, idxB, #PB_Gadget_BackColor, RGB(240, 240, 240))
-  EndIf
+  FluentTableSetCell(#LIST_MA_FILES, idxA, 1, GetFilePart(gMAFiles(idxA)))
+  FluentTableSetCell(#LIST_MA_FILES, idxA, 2, FileSizeStr(fSizeA))
+  FluentTableSetCell(#LIST_MA_FILES, idxB, 1, GetFilePart(gMAFiles(idxB)))
+  FluentTableSetCell(#LIST_MA_FILES, idxB, 2, FileSizeStr(fSizeB))
 EndProcedure
 
 ; =====================================================================
@@ -157,9 +134,9 @@ Procedure ScanAudioFolder(folder.s)
   gMASourceFolder = folder
   SetGadgetText(#STR_MA_FOLDER, gMASourceFolder)
   
-  gMAFileCount = 0 : ReDim gMAFiles(0) : ClearGadgetItems(#LIST_MA_FILES)
+  gMAFileCount = 0 : ReDim gMAFiles(0) : FluentTableClear(#LIST_MA_FILES)
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_MA, 0) : DisableGadget(#BTN_MA_MERGE, #True)
+  SetFluentState(#PROG_MA, 0) : DisableGadget(#BTN_MA_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True) : gMALastSavePath = ""
   ResetAudioSortButton()
   
@@ -230,7 +207,7 @@ Procedure LoadMASingleFile(path.s)
   gMASourceFolder = GetPathPart(path)
   SetGadgetText(#STR_MA_FOLDER, path)
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_MA, 0)
+  SetFluentState(#PROG_MA, 0)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True)
   gMALastSavePath = ""
   ResetAudioSortButton()
@@ -242,10 +219,10 @@ EndProcedure
 Procedure OnMAModeChange()
   SetGadgetText(#STR_MA_FOLDER, "")
   SetGadgetText(#TXT_STATUS_MA, "Ready. Select input and click Start Merge.")
-  SetGadgetState(#PROG_MA, 0)
+  SetFluentState(#PROG_MA, 0)
   DisableGadget(#BTN_MA_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True)
-  ClearGadgetItems(#LIST_MA_FILES)
+  FluentTableClear(#LIST_MA_FILES)
   ResetAudioSortButton()
   gMAFileCount = 0 : gMASourceFolder = "" : gMALastSavePath = ""
   ReDim gMAFiles(0)
@@ -291,7 +268,7 @@ Procedure LoadMAInput()
     gMASourceFolder = GetPathPart(gMAFiles(0))
     SetGadgetText(#STR_MA_FOLDER, Str(count) + " file(s) selected")
     SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-    SetGadgetState(#PROG_MA, 0)
+    SetFluentState(#PROG_MA, 0)
     HideGadget(#BTN_OPEN_FOLDER_MA, #True)
     gMALastSavePath = ""
     ResetAudioSortButton()
@@ -355,7 +332,7 @@ Procedure HandleMergeAudioDrop(dropFiles.s)
   SetGadgetState(#COMBO_MA_MODE, 2)
   SetGadgetText(#STR_MA_FOLDER, Str(validCount) + " file(s) selected")
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_MA, 0)
+  SetFluentState(#PROG_MA, 0)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True)
   gMALastSavePath = ""
   ResetAudioSortButton()
@@ -366,7 +343,7 @@ Procedure HandleMergeAudioDrop(dropFiles.s)
 EndProcedure
 
 Procedure MoveAudioItemUp()
-  Protected sel = GetGadgetState(#LIST_MA_FILES)
+  Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
   If sel <= 0 Or sel >= gMAFileCount : ProcedureReturn : EndIf
   Protected tmp.s = gMAFiles(sel)
   gMAFiles(sel) = gMAFiles(sel - 1)
@@ -377,7 +354,7 @@ Procedure MoveAudioItemUp()
 EndProcedure
 
 Procedure MoveAudioItemDown()
-  Protected sel = GetGadgetState(#LIST_MA_FILES)
+  Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
   If sel < 0 Or sel >= gMAFileCount - 1 : ProcedureReturn : EndIf
   Protected tmp.s = gMAFiles(sel)
   gMAFiles(sel) = gMAFiles(sel + 1)
@@ -388,7 +365,7 @@ Procedure MoveAudioItemDown()
 EndProcedure
 
 Procedure RemoveSelectedAudioItem()
-  Protected sel = GetGadgetState(#LIST_MA_FILES)
+  Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
   If sel < 0 Or sel >= gMAFileCount : ProcedureReturn : EndIf
   Protected nextName.s = ""
   If sel < gMAFileCount - 1
@@ -424,7 +401,7 @@ Procedure ReloadAudioFolder()
 EndProcedure
 
 Procedure PlaySelectedAudio()
-  Protected sel = GetGadgetState(#LIST_MA_FILES)
+  Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
   If sel >= 0 And sel < gMAFileCount
     Protected filePath.s = gMAFiles(sel)
     If FileSize(filePath) > 0 : RunProgram(filePath, "", "") : EndIf
@@ -483,7 +460,7 @@ Procedure DoMergeAudio()
   defaultDir = gMASourceFolder
   If defaultDir = "" : defaultDir = GetPathPart(gMAFiles(0)) : EndIf
   
-  If GetGadgetState(#CHK_CUSTOM_SAVE_MA) = #PB_Checkbox_Checked
+  If GetFluentState(#CHK_CUSTOM_SAVE_MA) = #PB_Checkbox_Checked
     savePath = SaveFileRequester("Save Merged Audio As...", defaultDir + "Merged_Audio." + ext, UCase(ext) + " (*." + ext + ")|*." + ext, 0)
     If savePath = "" : ProcedureReturn : EndIf
   Else
@@ -491,7 +468,7 @@ Procedure DoMergeAudio()
   EndIf
   
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetGadgetState(#PROG_MA, 0) : HideGadget(#BTN_OPEN_FOLDER_MA, #True)
+  SetFluentState(#PROG_MA, 0) : HideGadget(#BTN_OPEN_FOLDER_MA, #True)
   gMACancelled = #False : gMALastSavePath = ""
   
   ; Build ffmpeg filter_complex concat command
@@ -562,7 +539,7 @@ Procedure DoMergeAudio()
     WriteLog("MERGE AUDIO FAILED.")
   Else
     gMALastSavePath = savePath
-    SetGadgetState(#PROG_MA, 100)
+    SetFluentState(#PROG_MA, 100)
     SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, RGB(0, 160, 0))
     SetGadgetText(#TXT_STATUS_MA, "By the Great Alzara!  (" + FileSizeStr(FileSize(savePath)) + ")")
     HideGadget(#BTN_OPEN_FOLDER_MA, #False)
