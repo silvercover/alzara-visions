@@ -268,7 +268,7 @@ Procedure LoadImgSzSingleFile(path.s)
   SetFluentState(#PROG_IMGSZ, 0)
   HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
   SetGadgetText(#TXT_STATUS_IMGSZ, "Analyzing...")
-  SetGadgetText(#TXT_IMGSZ_INFO, "Analyzing...")
+  SetFluentInfoText(#TXT_IMGSZ_INFO, "Analyzing...")
   Repeat : Until WindowEvent() = 0
   gImgSzFileSize = FileSize(path)
   ProbeImageInfo(path)
@@ -278,7 +278,7 @@ Procedure LoadImgSzSingleFile(path.s)
   Else : info + "  |  Resolution: Unknown" : EndIf
   info + "  |  " + UCase(GetExtensionPart(path))
   If gImgSzIsHEIC : info + " (HEIC)" : EndIf
-  SetGadgetText(#TXT_IMGSZ_INFO, info)
+  SetFluentInfoText(#TXT_IMGSZ_INFO, info)
   SetGadgetText(#TXT_IMGSZ_ORIG, "Original: " + Str(gImgSzWidth) + " x " + Str(gImgSzHeight))
   SetFluentState(#TRACK_IMGSZ_SCALE, 50)
   SetGadgetText(#STR_IMGSZ_W, Str(gImgSzWidth))
@@ -325,7 +325,7 @@ Procedure LoadImgSzFolderPath(path.s)
   gImgSzInputPath = ""
   SetGadgetText(#STR_IMGSZ_INPUT, path)
   fileCount = ScanImgSzFolder(path)
-  SetGadgetText(#TXT_IMGSZ_INFO, Str(fileCount) + " supported image(s) found")
+  SetFluentInfoText(#TXT_IMGSZ_INFO, Str(fileCount) + " supported image(s) found")
   ApplyImgSzMultiSelection()
 EndProcedure
 
@@ -383,13 +383,13 @@ Procedure HandleImgSzDrop(dropFiles.s)
   
   SetGadgetState(#COMBO_IMGSZ_MODE, 2)
   SetGadgetText(#STR_IMGSZ_INPUT, Str(validCount) + " file(s) selected")
-  SetGadgetText(#TXT_IMGSZ_INFO, Str(validCount) + " supported image(s) ready")
+  SetFluentInfoText(#TXT_IMGSZ_INFO, Str(validCount) + " supported image(s) ready")
   ApplyImgSzMultiSelection()
 EndProcedure
 
 Procedure OnImgSzModeChange()
   SetGadgetText(#STR_IMGSZ_INPUT, "")
-  SetGadgetText(#TXT_IMGSZ_INFO, "")
+  SetFluentInfoText(#TXT_IMGSZ_INFO, "")
   SetGadgetText(#TXT_IMGSZ_ORIG, "Original: - x -")
   SetGadgetText(#TXT_IMGSZ_NEW, "New: - x -")
   SetGadgetText(#STR_IMGSZ_W, "0")
@@ -444,7 +444,7 @@ Procedure LoadImgSzInput()
     Next
     gImgSzInputPath = "" : gImgSzFolderPath = ""
     SetGadgetText(#STR_IMGSZ_INPUT, Str(count) + " file(s) selected")
-    SetGadgetText(#TXT_IMGSZ_INFO, Str(count) + " supported image(s) ready")
+    SetFluentInfoText(#TXT_IMGSZ_INFO, Str(count) + " supported image(s) ready")
     ApplyImgSzMultiSelection()
   EndIf
 EndProcedure

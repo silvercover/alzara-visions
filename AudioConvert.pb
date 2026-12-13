@@ -120,7 +120,7 @@ Procedure LoadAudioConvertInput()
   HideGadget(#BTN_OPEN_FOLDER_AC, #True)
   
   SetGadgetText(#TXT_STATUS_AC, "Analyzing metadata...")
-  SetGadgetText(#TXT_AC_INFO, "Analyzing...")
+  SetFluentInfoText(#TXT_AC_INFO, "Analyzing...")
   Repeat : Until WindowEvent() = 0
   
   gACFileSize = FileSize(path)
@@ -133,7 +133,7 @@ Procedure LoadAudioConvertInput()
   If gACSampleRate > 0 : info + "  |  " + Str(gACSampleRate) + " Hz" : EndIf
   If gACChannels <> "" : info + "  |  " + UCase(Left(gACChannels, 1)) + LCase(Mid(gACChannels, 2)) : EndIf
   
-  SetGadgetText(#TXT_AC_INFO, info)
+  SetFluentInfoText(#TXT_AC_INFO, info)
   DisableGadget(#BTN_AC_CONVERT, #False)
   SetGadgetText(#TXT_STATUS_AC, "Ready. Adjust settings and click Convert.")
 EndProcedure

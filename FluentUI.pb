@@ -61,6 +61,7 @@ Global gFontMono    = 0
 Global gActiveTab   = 0
 Global gHoverTab    = -1
 Global gHoverHdrBtn = -1 ; 0=Tools, 1=About, 2=Min, 3=Close
+Global gHeaderIcon  = 0
 
 Structure SidebarItem
   label.s
@@ -71,8 +72,8 @@ Structure SidebarItem
   h.i
 EndStructure
 
-Global Dim gSideItems.SidebarItem(6)
-Global Dim gPageContainers.i(6)
+Global Dim gSideItems.SidebarItem(7)
+Global Dim gPageContainers.i(7)
 
 ; --- Fluent Button Registry ---
 Structure FluentBtnInfo
@@ -139,6 +140,14 @@ EndStructure
 
 Global NewMap gFluentProgs.FluentProgInfo()
 
+; --- Fluent InfoBar Registry ---
+Structure FluentInfoBarInfo
+  text.s
+  parentBg.i
+EndStructure
+
+Global NewMap gFluentInfoBars.FluentInfoBarInfo()
+
 Procedure InitFluentTheme()
   Protected n1.l = 0, n2.l = 0, n3.l = 0
   gInterRegHandle  = AddFontMemResourceEx_(?FontInterReg,  ?FontInterRegEnd  - ?FontInterReg,  0, @n1)
@@ -159,7 +168,8 @@ Procedure InitFluentTheme()
   gSideItems(3)\label = "Extract Audio" : gSideItems(3)\section = ""      : gSideItems(3)\iconId = #IMG_NAV_3 : gSideItems(3)\iconActId = #IMG_NAV_3_ACT : gSideItems(3)\y = 176 : gSideItems(3)\h = 34
   gSideItems(4)\label = "Audio Convert" : gSideItems(4)\section = ""      : gSideItems(4)\iconId = #IMG_NAV_4 : gSideItems(4)\iconActId = #IMG_NAV_4_ACT : gSideItems(4)\y = 212 : gSideItems(4)\h = 34
   gSideItems(5)\label = "Image Convert" : gSideItems(5)\section = "IMAGE" : gSideItems(5)\iconId = #IMG_NAV_5 : gSideItems(5)\iconActId = #IMG_NAV_5_ACT : gSideItems(5)\y = 282 : gSideItems(5)\h = 34
-  gSideItems(6)\label = "Image Size"    : gSideItems(6)\section = ""      : gSideItems(6)\iconId = #IMG_NAV_6 : gSideItems(6)\iconActId = #IMG_NAV_6_ACT : gSideItems(6)\y = 318 : gSideItems(6)\h = 34
+  gSideItems(6)\label = "Image Size"       : gSideItems(6)\section = ""      : gSideItems(6)\iconId = #IMG_NAV_6 : gSideItems(6)\iconActId = #IMG_NAV_6_ACT : gSideItems(6)\y = 318 : gSideItems(6)\h = 34
+  gSideItems(7)\label = "Metadata Remover" : gSideItems(7)\section = ""      : gSideItems(7)\iconId = #IMG_NAV_7 : gSideItems(7)\iconActId = #IMG_NAV_7_ACT : gSideItems(7)\y = 354 : gSideItems(7)\h = 34
 EndProcedure
 
 ; =====================================================================
@@ -179,19 +189,6 @@ Procedure DrawFluentHeader()
     AddPathBox(0, h - 1, w, 1)
     FillPath()
     AddPathBox(0, 0, w, 1)
-    FillPath()
-    
-    ; App Icon Badge
-    AddRoundRectPath(16, 8, 24, 24, 5)
-    VectorSourceColor(VCol(gColPrimary))
-    FillPath()
-    
-    ; Play triangle inside badge
-    MovePathCursor(25, 14)
-    AddPathLine(25, 26)
-    AddPathLine(34, 20)
-    ClosePath()
-    VectorSourceColor(RGBA(255, 255, 255, 255))
     FillPath()
     
     ; Right buttons hover pills
@@ -237,7 +234,17 @@ Procedure DrawFluentHeader()
     StopVectorDrawing()
   EndIf
   
-  If StartDrawing(CanvasOutput(#CANVAS_HEADER))
+  Protected hdc = StartDrawing(CanvasOutput(#CANVAS_HEADER))
+  If hdc
+    If gHeaderIcon = 0
+      gHeaderIcon = LoadImage_(0, gAppDir + "icon.ico", #IMAGE_ICON, 24, 24, #LR_LOADFROMFILE)
+      If gHeaderIcon = 0
+        ExtractIconEx_(ProgramFilename(), 0, 0, @gHeaderIcon, 1)
+      EndIf
+    EndIf
+    If gHeaderIcon
+      DrawIconEx_(hdc, 16, 8, gHeaderIcon, 24, 24, 0, 0, #DI_NORMAL)
+    EndIf
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontTitleSm))
     DrawText(48, 12, #APP_TITLE, gColText)
@@ -318,7 +325,7 @@ Procedure DrawFluentSidebar()
     AddPathBox(w - 1, 0, 1, h)
     FillPath()
     
-    For i = 0 To 6
+    For i = 0 To 7
       If i = gActiveTab
         AddRoundRectPath(12, gSideItems(i)\y, w - 24, gSideItems(i)\h, 6)
         VectorSourceColor(VCol(gColSurfaceAct))
@@ -350,7 +357,7 @@ Procedure DrawFluentSidebar()
     DrawText(20, 120, "AUDIO", gColTextMuted)
     DrawText(20, 262, "IMAGE", gColTextMuted)
     
-    For i = 0 To 6
+    For i = 0 To 7
       If i = gActiveTab
         txtCol = gColPrimary
         DrawingFont(FontID(gFontLabel))
@@ -368,7 +375,7 @@ Procedure DrawFluentSidebar()
 EndProcedure
 
 Procedure SwitchTab(newTab)
-  If newTab < 0 Or newTab > 6 : ProcedureReturn : EndIf
+  If newTab < 0 Or newTab > 7 : ProcedureReturn : EndIf
   If newTab = gActiveTab : ProcedureReturn : EndIf
   If IsGadget(gPageContainers(gActiveTab))
     HideGadget(gPageContainers(gActiveTab), #True)
@@ -386,7 +393,7 @@ Procedure HandleSidebarEvent(evType)
   Protected i, hit = -1
   
   If mx >= 12 And mx <= 188
-    For i = 0 To 6
+    For i = 0 To 7
       If my >= gSideItems(i)\y And my <= gSideItems(i)\y + gSideItems(i)\h
         hit = i : Break
       EndIf
@@ -733,13 +740,19 @@ Procedure DrawFluentSlider(gadget)
       FillPath()
     EndIf
     
-    ; Thumb outer white ring
+    ; Thumb outer white ring + subtle border
     AddPathCircle(tx, cy, 7.5)
     VectorSourceColor(VCol(gColSurface))
-    FillPath()
+    FillPath(#PB_Path_Preserve)
+    If gFluentSliders()\hovered Or gFluentSliders()\dragging
+      VectorSourceColor(VCol(gColPrimary))
+    Else
+      VectorSourceColor(VCol(gColBorderStrong))
+    EndIf
+    StrokePath(1.0)
     
     ; Thumb inner blue dot
-    AddPathCircle(tx, cy, 5.5)
+    AddPathCircle(tx, cy, 4.5)
     If gFluentSliders()\hovered Or gFluentSliders()\dragging
       VectorSourceColor(VCol(gColPrimaryHover))
     Else
@@ -1121,5 +1134,77 @@ Procedure SetFluentState(gadget, val)
     DrawFluentProgress(gadget)
   Else
     SetGadgetState(gadget, val)
+  EndIf
+EndProcedure
+
+; =====================================================================
+; Fluent InfoBar (Subtle rounded bar + blue info icon + metadata text)
+; =====================================================================
+Procedure DrawFluentInfoBar(gadget)
+  If Not IsGadget(gadget) : ProcedureReturn : EndIf
+  Protected key.s = Str(gadget)
+  If Not FindMapElement(gFluentInfoBars(), key) : ProcedureReturn : EndIf
+  
+  Protected w = GadgetWidth(gadget)
+  Protected h = GadgetHeight(gadget)
+  Protected txt.s = gFluentInfoBars()\text
+  Protected cx.d = 14.0
+  Protected cy.d = h / 2.0
+  
+  If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gFluentInfoBars()\parentBg))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    AddRoundRectPath(0.5, 0.5, w - 1, h - 1, 5)
+    VectorSourceColor(VCol(gColSurfaceSub))
+    FillPath(#PB_Path_Preserve)
+    VectorSourceColor(VCol(gColBorder))
+    StrokePath(1)
+    
+    If txt <> ""
+      ; Blue info icon (circle + i)
+      AddPathCircle(cx, cy, 5.5)
+      VectorSourceColor(VCol(gColPrimary))
+      StrokePath(1.3)
+      
+      AddPathCircle(cx, cy - 2.3, 0.9)
+      VectorSourceColor(VCol(gColPrimary))
+      FillPath()
+      
+      MovePathCursor(cx, cy - 0.3)
+      AddPathLine(cx, cy + 3.0)
+      VectorSourceColor(VCol(gColPrimary))
+      StrokePath(1.3)
+    EndIf
+    StopVectorDrawing()
+  EndIf
+  
+  If txt <> ""
+    If StartDrawing(CanvasOutput(gadget))
+      DrawingMode(#PB_2DDrawing_Transparent)
+      DrawingFont(FontID(gFontBodySm))
+      Protected ty = (h - TextHeight(txt)) / 2
+      DrawText(26, ty, txt, gColTextMuted)
+      StopDrawing()
+    EndIf
+  EndIf
+EndProcedure
+
+Procedure CreateFluentInfoBar(gadget, x, y, w, h, text.s = "", parentBg = -1)
+  CanvasGadget(gadget, x, y, w, h)
+  Protected key.s = Str(gadget)
+  gFluentInfoBars(key)\text = text
+  If parentBg = -1 : gFluentInfoBars(key)\parentBg = gColSurface : Else : gFluentInfoBars(key)\parentBg = parentBg : EndIf
+  DrawFluentInfoBar(gadget)
+EndProcedure
+
+Procedure SetFluentInfoText(gadget, text.s)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentInfoBars(), key)
+    gFluentInfoBars()\text = text
+    DrawFluentInfoBar(gadget)
+  ElseIf IsGadget(gadget)
+    SetGadgetText(gadget, text)
   EndIf
 EndProcedure
