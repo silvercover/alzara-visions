@@ -256,7 +256,7 @@ Procedure DoImageConvert()
       savePath = baseFolder + baseName + "." + outExt
     EndIf
     
-    DisableGadget(#BTN_IMG_CONVERT, #True) : DisableGadget(#BTN_BROWSE_IMG, #True)
+    SetFluentButtonDisabled(#BTN_IMG_CONVERT, #True) : SetFluentButtonDisabled(#BTN_BROWSE_IMG, #True)
     HideGadget(#BTN_CANCEL_IMG, #False)
     SetGadgetText(#TXT_STATUS_IMG, "Converting...")
     SetFluentState(#PROG_IMG, 50)
@@ -317,7 +317,7 @@ Procedure DoImageConvert()
       saveFolder = ""
     EndIf
     
-    DisableGadget(#BTN_IMG_CONVERT, #True) : DisableGadget(#BTN_BROWSE_IMG, #True) : DisableGadget(#COMBO_IMG_MODE, #True)
+    SetFluentButtonDisabled(#BTN_IMG_CONVERT, #True) : SetFluentButtonDisabled(#BTN_BROWSE_IMG, #True) : DisableGadget(#COMBO_IMG_MODE, #True)
     HideGadget(#BTN_CANCEL_IMG, #False)
     SetGadgetText(#TXT_STATUS_IMG, "Converting 0 of " + Str(fileCount) + " files...")
     
@@ -377,7 +377,7 @@ Procedure DoImageConvert()
     EndIf
   EndIf
   
-  DisableGadget(#BTN_IMG_CONVERT, #False) : DisableGadget(#BTN_BROWSE_IMG, #False) : DisableGadget(#COMBO_IMG_MODE, #False)
+  SetFluentButtonDisabled(#BTN_IMG_CONVERT, #False) : SetFluentButtonDisabled(#BTN_BROWSE_IMG, #False) : DisableGadget(#COMBO_IMG_MODE, #False)
   HideGadget(#BTN_CANCEL_IMG, #True)
 EndProcedure
 
@@ -396,7 +396,7 @@ Procedure LoadImageSingleFile(path.s)
   SetGadgetText(#STR_IMG_INPUT, path)
   info = GetFilePart(path) + "  |  " + FormatFileSize(FileSize(path)) + "  |  " + UCase(GetExtensionPart(path))
   SetFluentInfoText(#TXT_IMG_INFO, info)
-  DisableGadget(#BTN_IMG_CONVERT, #False)
+  SetFluentButtonDisabled(#BTN_IMG_CONVERT, #False)
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
   SetGadgetText(#TXT_STATUS_IMG, "Ready. Click Convert.")
   SetFluentState(#PROG_IMG, 0)
@@ -421,10 +421,10 @@ Procedure LoadImageFolderPath(path.s)
   info = Str(fileCount) + " supported image(s) found"
   SetFluentInfoText(#TXT_IMG_INFO, info)
   If fileCount > 0
-    DisableGadget(#BTN_IMG_CONVERT, #False)
+    SetFluentButtonDisabled(#BTN_IMG_CONVERT, #False)
     SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(fileCount) + " file(s) to convert.")
   Else
-    DisableGadget(#BTN_IMG_CONVERT, #True)
+    SetFluentButtonDisabled(#BTN_IMG_CONVERT, #True)
     SetGadgetText(#TXT_STATUS_IMG, "No supported images found.")
   EndIf
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
@@ -494,7 +494,7 @@ Procedure HandleImageDrop(dropFiles.s)
   PopulateImgFileList()
   SetGadgetText(#STR_IMG_INPUT, Str(validCount) + " file(s) selected")
   SetFluentInfoText(#TXT_IMG_INFO, Str(validCount) + " supported image(s) ready")
-  DisableGadget(#BTN_IMG_CONVERT, #False)
+  SetFluentButtonDisabled(#BTN_IMG_CONVERT, #False)
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
   SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(validCount) + " file(s) to convert.")
   SetFluentState(#PROG_IMG, 0)
@@ -544,7 +544,7 @@ Procedure LoadImageInput()
     PopulateImgFileList()
     SetGadgetText(#STR_IMG_INPUT, Str(count) + " file(s) selected")
     SetFluentInfoText(#TXT_IMG_INFO, Str(count) + " supported image(s) ready")
-    DisableGadget(#BTN_IMG_CONVERT, #False)
+    SetFluentButtonDisabled(#BTN_IMG_CONVERT, #False)
     SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_FrontColor, RGB(0, 0, 0))
     SetGadgetText(#TXT_STATUS_IMG, "Ready. " + Str(count) + " file(s) to convert.")
     SetFluentState(#PROG_IMG, 0)
@@ -567,7 +567,7 @@ Procedure OnImgModeChange()
   SetFluentInfoText(#TXT_IMG_INFO, "")
   SetGadgetText(#TXT_STATUS_IMG, "Ready. Select input and click Convert.")
   SetFluentState(#PROG_IMG, 0)
-  DisableGadget(#BTN_IMG_CONVERT, #True)
+  SetFluentButtonDisabled(#BTN_IMG_CONVERT, #True)
   HideGadget(#BTN_OPEN_FOLDER_IMG, #True)
   FluentTableClear(#LIST_IMG_FILES)
   If GetGadgetState(#COMBO_IMG_MODE) = 0

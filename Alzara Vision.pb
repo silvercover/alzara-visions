@@ -1,6 +1,6 @@
 ﻿; ======================================================================
 ; Project : Alzara Vision
-; Version : 1.7
+; Version : 1.7.1
 ; Author  : Hamed Takmil (aka silvercover)
 ; Language: PureBasic 5.x / 6.x (Windows)
 ; Backend : ffmpeg.exe (place next to this executable)
@@ -10,7 +10,7 @@ EnableExplicit
 UsePNGImageDecoder()
 
 #WIN_MAIN = 0
-#APP_VERSION = "1.7.0"
+#APP_VERSION = "1.7.1"
 #APP_NAME    = "Alzara Vision"
 #APP_TITLE   = #APP_NAME + " " + #APP_VERSION
 #APP_AUTHOR  = "Hamed Takmil (aka silvercover)"
@@ -136,6 +136,9 @@ Enumeration Gadgets
   #TXT_STATUS_AC
   #STR_AC_META_GENRE
   #STR_AC_META_DESC
+  #TRACK_AC_VOLUME
+  #TXT_AC_VOLUME_VAL
+  #COMBO_AC_NORM
   ; --- Merge Audio Tab ---
   #COMBO_MA_MODE
   #STR_MA_FOLDER
@@ -226,6 +229,7 @@ Global gTempDir.s = ""
 Declare GetFluentState(gadget)
 Declare SetFluentState(gadget, val)
 Declare DrawFluentButton(gadget)
+Declare SetFluentButtonDisabled(gadget, state)
 Declare FluentTableClear(gadget)
 Declare FluentTableAddRow(gadget, col0.s, col1.s, col2.s)
 Declare FluentTableSetCell(gadget, rowIdx, colIdx, text.s)
@@ -480,7 +484,7 @@ Procedure LoadInputFile(filePath.s)
   SetFluentInfoText(#TXT_FILE_INFO, info)
   SetGadgetText(#TXT_DIM_ORIG, "Original: " + Str(gInputWidth) + " x " + Str(gInputHeight))
   UpdateDimPreview() : UpdateSizePreview()
-  DisableGadget(#BTN_REDUCE, #False)
+  SetFluentButtonDisabled(#BTN_REDUCE, #False)
   SetGadgetText(#TXT_STATUS_REDUCE, "Ready. Enable options and click Reduce.")
 EndProcedure
 
@@ -498,7 +502,7 @@ Procedure LoadAudioInputFile(filePath.s)
   If gAudioInputAudioBR > 0 : info + " @ " + Str(gAudioInputAudioBR) + " kb/s" : EndIf
   If gAudioInputDuration > 0.0 : info + "  |  " + Str(Int(gAudioInputDuration / 60)) + "m " + Str(Int(gAudioInputDuration) % 60) + "s" : EndIf
   SetFluentInfoText(#TXT_AUDIO_INFO, info)
-  DisableGadget(#BTN_EXTRACT, #False)
+  SetFluentButtonDisabled(#BTN_EXTRACT, #False)
   SetGadgetText(#TXT_STATUS_AUDIO, "Ready. Choose format and click Extract.")
 EndProcedure
 
@@ -615,14 +619,14 @@ Procedure DoReduce()
   WriteLog("Reduce args: " + args)
   
   ; Lock UI
-  DisableGadget(#BTN_REDUCE, #True) : DisableGadget(#BTN_BROWSE_FILE, #True)
+  SetFluentButtonDisabled(#BTN_REDUCE, #True) : SetFluentButtonDisabled(#BTN_BROWSE_FILE, #True)
   HideGadget(#BTN_CANCEL_REDUCE, #False)
   SetGadgetText(#TXT_STATUS_REDUCE, "Reducing... 0%")
   
   proc = RunProgram(gFFmpegPath, args, "", #PB_Program_Open | #PB_Program_Read | #PB_Program_Hide)
   If proc = 0
     MessageRequester("Error", "Cannot run ffmpeg!")
-    DisableGadget(#BTN_REDUCE, #False) : DisableGadget(#BTN_BROWSE_FILE, #False)
+    SetFluentButtonDisabled(#BTN_REDUCE, #False) : SetFluentButtonDisabled(#BTN_BROWSE_FILE, #False)
     HideGadget(#BTN_CANCEL_REDUCE, #True) : ProcedureReturn
   EndIf
   
@@ -678,7 +682,7 @@ Procedure DoReduce()
     MessageRequester(#APP_TITLE, "Reduce completed!" + #CRLF$ + "Original: " + FormatFileSize(origSize) + #CRLF$ + "New size: " + savedInfo + #CRLF$ + "Saved: " + savePath)
   EndIf
   
-  DisableGadget(#BTN_REDUCE, #False) : DisableGadget(#BTN_BROWSE_FILE, #False)
+  SetFluentButtonDisabled(#BTN_REDUCE, #False) : SetFluentButtonDisabled(#BTN_BROWSE_FILE, #False)
   HideGadget(#BTN_CANCEL_REDUCE, #True)
 EndProcedure
 
@@ -719,14 +723,14 @@ Procedure DoExtractAudio()
   Protected args.s = "-y -loglevel quiet -i " + Chr(34) + gAudioInputFile + Chr(34) + " -vn " + codecArgs + " -progress pipe:1 " + Chr(34) + savePath + Chr(34)
   WriteLog("Extract args: " + args)
   
-  DisableGadget(#BTN_EXTRACT, #True) : DisableGadget(#BTN_BROWSE_AUDIO, #True)
+  SetFluentButtonDisabled(#BTN_EXTRACT, #True) : SetFluentButtonDisabled(#BTN_BROWSE_AUDIO, #True)
   HideGadget(#BTN_CANCEL_EXTRACT, #False)
   SetGadgetText(#TXT_STATUS_AUDIO, "Extracting audio... 0%")
   
   proc = RunProgram(gFFmpegPath, args, "", #PB_Program_Open | #PB_Program_Read | #PB_Program_Hide)
   If proc = 0
     MessageRequester("Error", "Cannot run ffmpeg!")
-    DisableGadget(#BTN_EXTRACT, #False) : DisableGadget(#BTN_BROWSE_AUDIO, #False)
+    SetFluentButtonDisabled(#BTN_EXTRACT, #False) : SetFluentButtonDisabled(#BTN_BROWSE_AUDIO, #False)
     HideGadget(#BTN_CANCEL_EXTRACT, #True) : ProcedureReturn
   EndIf
   
@@ -769,7 +773,7 @@ Procedure DoExtractAudio()
     MessageRequester(#APP_TITLE, "Audio extracted!" + #CRLF$ + "Size: " + FormatFileSize(newSize) + #CRLF$ + "Saved: " + savePath)
   EndIf
   
-  DisableGadget(#BTN_EXTRACT, #False) : DisableGadget(#BTN_BROWSE_AUDIO, #False)
+  SetFluentButtonDisabled(#BTN_EXTRACT, #False) : SetFluentButtonDisabled(#BTN_BROWSE_AUDIO, #False)
   HideGadget(#BTN_CANCEL_EXTRACT, #True)
 EndProcedure
 
@@ -1135,7 +1139,22 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
     SetGadgetState(#COMBO_AC_CHANNELS, 0)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 212, #CONTENT_W, 138)
+  tmpCard = CreateCard(#PAD, 212, #CONTENT_W, 64)
+    tmpLbl = TextGadget(#PB_Any, 14, 10, 160, 16, "Volume / Amplify") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentSlider(#TRACK_AC_VOLUME, 14, 30, 255, 24, 10, 400, 100, gColSurface)
+    TextGadget(#TXT_AC_VOLUME_VAL, 276, 33, 115, 18, "100% (Original)")
+    SetGadgetColor(#TXT_AC_VOLUME_VAL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_AC_VOLUME_VAL, #PB_Gadget_FrontColor, gColPrimary) : SetGadgetFont(#TXT_AC_VOLUME_VAL, FontID(gFontBodySm))
+    
+    tmpLbl = TextGadget(#PB_Any, 402, 10, 198, 16, "Normalize / Limiter") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_AC_NORM, 402, 30, 198, 25)
+    AddGadgetItem(#COMBO_AC_NORM, -1, "None")
+    AddGadgetItem(#COMBO_AC_NORM, -1, "Limiter (Prevent Clipping)")
+    AddGadgetItem(#COMBO_AC_NORM, -1, "Normalize (Loudnorm)")
+    AddGadgetItem(#COMBO_AC_NORM, -1, "Dynamic Normalize")
+    SetGadgetState(#COMBO_AC_NORM, 0)
+  CloseGadgetList()
+  
+  tmpCard = CreateCard(#PAD, 284, #CONTENT_W, 138)
     tmpLbl = TextGadget(#PB_Any, 14, 10, 200, 18, "Metadata (ID3 Tags)")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
     tmpLbl = TextGadget(#PB_Any, 14, 38, 42, 18, "Title:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
@@ -1386,7 +1405,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
                           If gACChannels <> "" : acInfo + "  |  " + UCase(Left(gACChannels, 1)) + LCase(Mid(gACChannels, 2)) : EndIf
                           
                           SetFluentInfoText(#TXT_AC_INFO, acInfo)
-                          DisableGadget(#BTN_AC_CONVERT, #False)
+                          SetFluentButtonDisabled(#BTN_AC_CONVERT, #False)
                           SetGadgetText(#TXT_STATUS_AC, "Ready. Adjust settings and click Convert.")
                       EndIf
                         
@@ -1422,6 +1441,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
             Case #TRACK_DIM  : UpdateDimPreview()
             Case #TRACK_IMG_QUALITY : UpdateImgQualityLabel()
             Case #TRACK_IMGSZ_SCALE : UpdateImgSzPreview()
+            Case #TRACK_AC_VOLUME : UpdateACVolumeLabel()
             Case #TRACK_IMGSZ_QUALITY
               SetGadgetText(#TXT_IMGSZ_QUALITY_VAL, Str(GetFluentState(#TRACK_IMGSZ_QUALITY)) + "%")
           EndSelect
@@ -1480,6 +1500,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
           
           ; --- Audio Convert ---
           Case #BTN_BROWSE_AC : If evT = #PB_EventType_LeftClick : LoadAudioConvertInput() : EndIf
+          Case #TRACK_AC_VOLUME : UpdateACVolumeLabel()
           Case #BTN_AC_CONVERT : If evT = #PB_EventType_LeftClick : DoAudioConvert() : EndIf
           Case #BTN_OPEN_FOLDER_AC : OpenFolder(gACLastSavePath)
             

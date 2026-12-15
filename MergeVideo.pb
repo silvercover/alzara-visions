@@ -182,7 +182,7 @@ Procedure ScanFolder(folder.s)
   
   gFileCount = 0 : ReDim gFiles(0) : FluentTableClear(#LIST_VIDEOS)
   SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
-  SetFluentState(#PROG_MERGE, 0) : DisableGadget(#BTN_MERGE, #True)
+  SetFluentState(#PROG_MERGE, 0) : SetFluentButtonDisabled(#BTN_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MERGE, #True) : gLastSavePathMerge = ""
   ResetSortButton()
   UpdateMVSummary()
@@ -224,7 +224,7 @@ Procedure ScanFolder(folder.s)
     If HasNumber(GetFilePart(gFiles(i))) = #False : unnumberedCount + 1 : EndIf
   Next
   
-  DisableGadget(#BTN_MERGE, #False)
+  SetFluentButtonDisabled(#BTN_MERGE, #False)
   
   If unnumberedCount > 0
     warnMsg = "Found " + Str(gFileCount) + " file(s). "
@@ -249,7 +249,7 @@ Procedure LoadMVSingleFile(path.s)
   gLastSavePathMerge = ""
   ResetSortButton()
   RebuildList()
-  DisableGadget(#BTN_MERGE, #False)
+  SetFluentButtonDisabled(#BTN_MERGE, #False)
   SetGadgetText(#TXT_STATUS_MERGE, "Loaded 1 video file. Click Start Merge.")
 EndProcedure
 
@@ -258,7 +258,7 @@ Procedure OnMVModeChange()
   SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_FrontColor, gColTextMuted)
   SetGadgetText(#TXT_STATUS_MERGE, "Ready. Select input and click Start Merge.")
   SetFluentState(#PROG_MERGE, 0)
-  DisableGadget(#BTN_MERGE, #True)
+  SetFluentButtonDisabled(#BTN_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
   FluentTableClear(#LIST_VIDEOS)
   ResetSortButton()
@@ -313,7 +313,7 @@ Procedure LoadMVInput()
     ResetSortButton()
     SortFilesNatural()
     RebuildList()
-    DisableGadget(#BTN_MERGE, #False)
+    SetFluentButtonDisabled(#BTN_MERGE, #False)
     SetGadgetText(#TXT_STATUS_MERGE, "Loaded " + Str(count) + " video file(s). Check order, then Start Merge.")
   EndIf
 EndProcedure
@@ -376,7 +376,7 @@ Procedure HandleMergeVideoDrop(dropFiles.s)
   ResetSortButton()
   SortFilesNatural()
   RebuildList()
-  DisableGadget(#BTN_MERGE, #False)
+  SetFluentButtonDisabled(#BTN_MERGE, #False)
   SetGadgetText(#TXT_STATUS_MERGE, "Loaded " + Str(validCount) + " video file(s). Check order, then Start Merge.")
 EndProcedure
 
@@ -427,7 +427,7 @@ Procedure RemoveSelectedItem()
     Next
   EndIf
   If gFileCount = 0
-    DisableGadget(#BTN_MERGE, #True)
+    SetFluentButtonDisabled(#BTN_MERGE, #True)
     SetGadgetText(#TXT_STATUS_MERGE, "List is empty.")
   Else
     SetGadgetText(#TXT_STATUS_MERGE, Str(gFileCount) + " file(s) in list.")
@@ -504,7 +504,7 @@ Procedure DoMerge()
   WriteLog("--- DoMerge ---")
   WriteLog("Concat: " + ReadEntireFile(listFile))
   
-  DisableGadget(#BTN_MERGE, #True) : DisableGadget(#BTN_BROWSE, #True) : DisableGadget(#COMBO_MV_MODE, #True)
+  SetFluentButtonDisabled(#BTN_MERGE, #True) : SetFluentButtonDisabled(#BTN_BROWSE, #True) : DisableGadget(#COMBO_MV_MODE, #True)
   DisableGadget(#BTN_MOVE_UP, #True) : DisableGadget(#BTN_MOVE_DOWN, #True)
   DisableGadget(#BTN_REMOVE_ITEM, #True) : DisableGadget(#BTN_RELOAD_LIST, #True)
   DisableGadget(#BTN_SORT_AZ, #True)
@@ -567,7 +567,7 @@ Procedure DoMerge()
   EndIf
   
   mergeUnlock:
-  DisableGadget(#BTN_MERGE, #False) : DisableGadget(#BTN_BROWSE, #False) : DisableGadget(#COMBO_MV_MODE, #False)
+  SetFluentButtonDisabled(#BTN_MERGE, #False) : SetFluentButtonDisabled(#BTN_BROWSE, #False) : DisableGadget(#COMBO_MV_MODE, #False)
   DisableGadget(#BTN_MOVE_UP, #False) : DisableGadget(#BTN_MOVE_DOWN, #False)
   DisableGadget(#BTN_REMOVE_ITEM, #False) : DisableGadget(#BTN_RELOAD_LIST, #False)
   DisableGadget(#BTN_SORT_AZ, #False)

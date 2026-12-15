@@ -13,6 +13,18 @@ Global gACBitrate = 0
 Global gACSampleRate = 0
 Global gACChannels.s = ""
 
+  ; =====================================================================
+; Update Volume Label
+; =====================================================================
+Procedure UpdateACVolumeLabel()
+  Protected v = GetFluentState(#TRACK_AC_VOLUME)
+  If v = 100
+    SetGadgetText(#TXT_AC_VOLUME_VAL, "100% (Original)")
+  Else
+    SetGadgetText(#TXT_AC_VOLUME_VAL, Str(v) + "%")
+  EndIf
+EndProcedure
+
 ; =====================================================================
 ; Parse Audio Info and Metadata
 ; =====================================================================
@@ -134,7 +146,7 @@ Procedure LoadAudioConvertInput()
   If gACChannels <> "" : info + "  |  " + UCase(Left(gACChannels, 1)) + LCase(Mid(gACChannels, 2)) : EndIf
   
   SetFluentInfoText(#TXT_AC_INFO, info)
-  DisableGadget(#BTN_AC_CONVERT, #False)
+  SetFluentButtonDisabled(#BTN_AC_CONVERT, #False)
   SetGadgetText(#TXT_STATUS_AC, "Ready. Adjust settings and click Convert.")
 EndProcedure
 
@@ -151,10 +163,12 @@ Procedure DoAudioConvert()
   EndIf
   
   ; Get UI Selections
-  Protected fmtIdx = GetGadgetState(#COMBO_AC_FORMAT)
-  Protected brIdx  = GetGadgetState(#COMBO_AC_BITRATE)
-  Protected srIdx  = GetGadgetState(#COMBO_AC_SAMPLERATE)
-  Protected chIdx  = GetGadgetState(#COMBO_AC_CHANNELS)
+  Protected fmtIdx  = GetGadgetState(#COMBO_AC_FORMAT)
+  Protected brIdx   = GetGadgetState(#COMBO_AC_BITRATE)
+  Protected srIdx   = GetGadgetState(#COMBO_AC_SAMPLERATE)
+  Protected chIdx   = GetGadgetState(#COMBO_AC_CHANNELS)
+  Protected volPct  = GetFluentState(#TRACK_AC_VOLUME)
+  Protected normIdx = GetGadgetState(#COMBO_AC_NORM)
   
   Protected ext.s, codec.s
   Select fmtIdx
@@ -199,6 +213,26 @@ Procedure DoAudioConvert()
   If chIdx = 1 : args + " -ac 1" : EndIf ; Mono
   If chIdx = 2 : args + " -ac 2" : EndIf ; Stereo
   
+  ; Volume / Amplify & Normalize / Limiter
+  Protected afFilter.s = ""
+  If volPct <> 100
+    afFilter = "volume=" + StrD(volPct / 100.0, 2)
+  EndIf
+  Select normIdx
+    Case 1 ; Limiter (Prevent Clipping)
+      If afFilter <> "" : afFilter + "," : EndIf
+      afFilter + "alimiter"
+    Case 2 ; Normalize (Loudnorm)
+      If afFilter <> "" : afFilter + "," : EndIf
+      afFilter + "loudnorm"
+    Case 3 ; Dynamic Normalize
+      If afFilter <> "" : afFilter + "," : EndIf
+      afFilter + "dynaudnorm"
+  EndSelect
+  If afFilter <> ""
+    args + " -af " + Chr(34) + afFilter + Chr(34)
+  EndIf
+  
   ; Metadata
   Protected mTitle.s  = ReplaceString(GetGadgetText(#STR_AC_META_TITLE), Chr(34), "'")
   Protected mArtist.s = ReplaceString(GetGadgetText(#STR_AC_META_ARTIST), Chr(34), "'")
@@ -218,14 +252,14 @@ Procedure DoAudioConvert()
   args + " -progress pipe:1 " + Chr(34) + savePath + Chr(34)
   WriteLog("AudioConvert Args: " + args)
   
-  DisableGadget(#BTN_AC_CONVERT, #True) : DisableGadget(#BTN_BROWSE_AC, #True)
+  SetFluentButtonDisabled(#BTN_AC_CONVERT, #True) : SetFluentButtonDisabled(#BTN_BROWSE_AC, #True)
   HideGadget(#BTN_CANCEL_AC, #False)
   SetGadgetText(#TXT_STATUS_AC, "Converting audio... 0%")
   
   proc = RunProgram(gFFmpegPath, args, "", #PB_Program_Open | #PB_Program_Read | #PB_Program_Hide)
   If proc = 0
     MessageRequester("Error", "Cannot run ffmpeg!")
-    DisableGadget(#BTN_AC_CONVERT, #False) : DisableGadget(#BTN_BROWSE_AC, #False)
+    SetFluentButtonDisabled(#BTN_AC_CONVERT, #False) : SetFluentButtonDisabled(#BTN_BROWSE_AC, #False)
     HideGadget(#BTN_CANCEL_AC, #True) : ProcedureReturn
   EndIf
   
@@ -268,7 +302,7 @@ Procedure DoAudioConvert()
     MessageRequester(#APP_TITLE, "Audio converted!" + #CRLF$ + "Size: " + FormatFileSize(newSize) + #CRLF$ + "Saved: " + savePath)
   EndIf
   
-  DisableGadget(#BTN_AC_CONVERT, #False) : DisableGadget(#BTN_BROWSE_AC, #False)
+  SetFluentButtonDisabled(#BTN_AC_CONVERT, #False) : SetFluentButtonDisabled(#BTN_BROWSE_AC, #False)
   HideGadget(#BTN_CANCEL_AC, #True)
 EndProcedure
 ; IDE Options = PureBasic 6.20 (Windows - x64)

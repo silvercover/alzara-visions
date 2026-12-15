@@ -136,7 +136,7 @@ Procedure ScanAudioFolder(folder.s)
   
   gMAFileCount = 0 : ReDim gMAFiles(0) : FluentTableClear(#LIST_MA_FILES)
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, RGB(0, 0, 0))
-  SetFluentState(#PROG_MA, 0) : DisableGadget(#BTN_MA_MERGE, #True)
+  SetFluentState(#PROG_MA, 0) : SetFluentButtonDisabled(#BTN_MA_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True) : gMALastSavePath = ""
   ResetAudioSortButton()
   
@@ -186,7 +186,7 @@ Procedure ScanAudioFolder(folder.s)
     If HasNumber(GetFilePart(gMAFiles(i))) = #False : unnumberedCount + 1 : EndIf
   Next
   
-  DisableGadget(#BTN_MA_MERGE, #False)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #False)
   
   If unnumberedCount > 0
     warnMsg = "Found " + Str(gMAFileCount) + " file(s). "
@@ -212,7 +212,7 @@ Procedure LoadMASingleFile(path.s)
   gMALastSavePath = ""
   ResetAudioSortButton()
   RebuildAudioList()
-  DisableGadget(#BTN_MA_MERGE, #False)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #False)
   SetGadgetText(#TXT_STATUS_MA, "Loaded 1 audio file. Click Start Merge.")
 EndProcedure
 
@@ -220,7 +220,7 @@ Procedure OnMAModeChange()
   SetGadgetText(#STR_MA_FOLDER, "")
   SetGadgetText(#TXT_STATUS_MA, "Ready. Select input and click Start Merge.")
   SetFluentState(#PROG_MA, 0)
-  DisableGadget(#BTN_MA_MERGE, #True)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True)
   FluentTableClear(#LIST_MA_FILES)
   ResetAudioSortButton()
@@ -274,7 +274,7 @@ Procedure LoadMAInput()
     ResetAudioSortButton()
     SortAudioFilesNatural()
     RebuildAudioList()
-    DisableGadget(#BTN_MA_MERGE, #False)
+    SetFluentButtonDisabled(#BTN_MA_MERGE, #False)
     SetGadgetText(#TXT_STATUS_MA, "Loaded " + Str(count) + " audio file(s). Check order, then Start Merge.")
   EndIf
 EndProcedure
@@ -338,7 +338,7 @@ Procedure HandleMergeAudioDrop(dropFiles.s)
   ResetAudioSortButton()
   SortAudioFilesNatural()
   RebuildAudioList()
-  DisableGadget(#BTN_MA_MERGE, #False)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #False)
   SetGadgetText(#TXT_STATUS_MA, "Loaded " + Str(validCount) + " audio file(s). Check order, then Start Merge.")
 EndProcedure
 
@@ -389,7 +389,7 @@ Procedure RemoveSelectedAudioItem()
     Next
   EndIf
   If gMAFileCount = 0
-    DisableGadget(#BTN_MA_MERGE, #True)
+    SetFluentButtonDisabled(#BTN_MA_MERGE, #True)
     SetGadgetText(#TXT_STATUS_MA, "List is empty.")
   Else
     SetGadgetText(#TXT_STATUS_MA, Str(gMAFileCount) + " file(s) in list.")
@@ -492,7 +492,7 @@ Procedure DoMergeAudio()
   WriteLog("--- DoMergeAudio ---")
   WriteLog("MergeAudio Args: " + args)
   
-  DisableGadget(#BTN_MA_MERGE, #True) : DisableGadget(#BTN_MA_BROWSE, #True)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #True) : SetFluentButtonDisabled(#BTN_MA_BROWSE, #True)
   DisableGadget(#BTN_MA_MOVE_UP, #True) : DisableGadget(#BTN_MA_MOVE_DOWN, #True)
   DisableGadget(#BTN_MA_REMOVE_ITEM, #True) : DisableGadget(#BTN_MA_RELOAD_LIST, #True)
   DisableGadget(#BTN_MA_SORT_AZ, #True) : DisableGadget(#COMBO_MA_FORMAT, #True)
@@ -547,7 +547,7 @@ Procedure DoMergeAudio()
   EndIf
   
   mergeAudioUnlock:
-  DisableGadget(#BTN_MA_MERGE, #False) : DisableGadget(#BTN_MA_BROWSE, #False)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #False) : SetFluentButtonDisabled(#BTN_MA_BROWSE, #False)
   DisableGadget(#BTN_MA_MOVE_UP, #False) : DisableGadget(#BTN_MA_MOVE_DOWN, #False)
   DisableGadget(#BTN_MA_REMOVE_ITEM, #False) : DisableGadget(#BTN_MA_RELOAD_LIST, #False)
   DisableGadget(#BTN_MA_SORT_AZ, #False) : DisableGadget(#COMBO_MA_FORMAT, #False)

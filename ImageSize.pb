@@ -284,7 +284,7 @@ Procedure LoadImgSzSingleFile(path.s)
   SetGadgetText(#STR_IMGSZ_W, Str(gImgSzWidth))
   SetGadgetText(#STR_IMGSZ_H, Str(gImgSzHeight))
   UpdateImgSzPreview()
-  DisableGadget(#BTN_IMGSZ_RESIZE, #False)
+  SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #False)
   SetGadgetText(#TXT_STATUS_IMGSZ, "Ready. Set options and click Resize.")
 EndProcedure
 
@@ -307,10 +307,10 @@ Procedure ApplyImgSzMultiSelection()
       SetGadgetText(#TXT_IMGSZ_ORIG, "Original: (per image)")
       SetGadgetText(#TXT_IMGSZ_NEW, "New: (per image)")
     EndIf
-    DisableGadget(#BTN_IMGSZ_RESIZE, #False)
+    SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #False)
     SetGadgetText(#TXT_STATUS_IMGSZ, "Ready. " + Str(gImgSzFileCount) + " file(s) to resize.")
   Else
-    DisableGadget(#BTN_IMGSZ_RESIZE, #True)
+    SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #True)
     SetGadgetText(#TXT_STATUS_IMGSZ, "No supported images found.")
   EndIf
 EndProcedure
@@ -396,7 +396,7 @@ Procedure OnImgSzModeChange()
   SetGadgetText(#STR_IMGSZ_H, "0")
   SetGadgetText(#TXT_STATUS_IMGSZ, "Ready. Select input and click Resize.")
   SetFluentState(#PROG_IMGSZ, 0)
-  DisableGadget(#BTN_IMGSZ_RESIZE, #True)
+  SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #True)
   HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
   FluentTableClear(#LIST_IMGSZ_FILES)
   If GetGadgetState(#COMBO_IMGSZ_MODE) = 0
@@ -615,7 +615,7 @@ Procedure DoImageResize()
     HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
     gImgSzCancelled = #False : gImgSzLastSavePath = ""
     
-    DisableGadget(#BTN_IMGSZ_RESIZE, #True) : DisableGadget(#BTN_BROWSE_IMGSZ, #True) : DisableGadget(#COMBO_IMGSZ_MODE, #True)
+    SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #True) : SetFluentButtonDisabled(#BTN_BROWSE_IMGSZ, #True) : DisableGadget(#COMBO_IMGSZ_MODE, #True)
     HideGadget(#BTN_CANCEL_IMGSZ, #False)
     
     If ResizeSingleImage(gImgSzInputPath, savePath, newW, newH, algo, quality, gImgSzIsHEIC, #True)
@@ -690,7 +690,7 @@ Procedure DoImageResize()
     HideGadget(#BTN_OPEN_FOLDER_IMGSZ, #True)
     gImgSzCancelled = #False : gImgSzLastSavePath = ""
     
-    DisableGadget(#BTN_IMGSZ_RESIZE, #True) : DisableGadget(#BTN_BROWSE_IMGSZ, #True) : DisableGadget(#COMBO_IMGSZ_MODE, #True)
+    SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #True) : SetFluentButtonDisabled(#BTN_BROWSE_IMGSZ, #True) : DisableGadget(#COMBO_IMGSZ_MODE, #True)
     HideGadget(#BTN_CANCEL_IMGSZ, #False)
     SetGadgetText(#TXT_STATUS_IMGSZ, "Resizing 0 of " + Str(gImgSzFileCount) + " files...")
     
@@ -770,7 +770,7 @@ Procedure DoImageResize()
     EndIf
   EndIf
   
-  DisableGadget(#BTN_IMGSZ_RESIZE, #False) : DisableGadget(#BTN_BROWSE_IMGSZ, #False) : DisableGadget(#COMBO_IMGSZ_MODE, #False)
+  SetFluentButtonDisabled(#BTN_IMGSZ_RESIZE, #False) : SetFluentButtonDisabled(#BTN_BROWSE_IMGSZ, #False) : DisableGadget(#COMBO_IMGSZ_MODE, #False)
   HideGadget(#BTN_CANCEL_IMGSZ, #True)
 EndProcedure
 
