@@ -235,19 +235,21 @@ Procedure LoadMAInput()
   Protected filter.s = "Audio Files (*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.aac;*.wma;*.opus)|*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.aac;*.wma;*.opus|All (*.*)|*.*"
   
   If mode = 0
-    path = OpenFileRequester("Select Audio File", "", filter, 0)
+    path = OpenFileRequester("Select Audio File", GetTabLastDir("merge_audio"), filter, 0)
     If path = "" : ProcedureReturn : EndIf
     If IsAudioMergeSupported(path)
+      SaveTabLastDir("merge_audio", path)
       LoadMASingleFile(path)
     Else
       MessageRequester("Alzara Vision", "Unsupported audio format: " + GetFilePart(path))
     EndIf
   ElseIf mode = 1
-    path = PathRequester("Select folder with audio files", "")
+    path = PathRequester("Select folder with audio files", GetTabLastDir("merge_audio"))
     If path = "" : ProcedureReturn : EndIf
+    SaveTabLastDir("merge_audio", path)
     ScanAudioFolder(path)
   Else
-    path = OpenFileRequester("Select Audio Files", "", filter, 0, #PB_Requester_MultiSelection)
+    path = OpenFileRequester("Select Audio Files", GetTabLastDir("merge_audio"), filter, 0, #PB_Requester_MultiSelection)
     While path <> ""
       If IsAudioMergeSupported(path)
         AddElement(selectedFiles())
@@ -257,6 +259,7 @@ Procedure LoadMAInput()
       path = NextSelectedFileName()
     Wend
     If count = 0 : ProcedureReturn : EndIf
+    SaveTabLastDir("merge_audio", selectedFiles())
     
     ReDim gMAFiles(count - 1)
     gMAFileCount = count

@@ -122,8 +122,9 @@ EndProcedure
 ; =====================================================================
 Procedure LoadAudioConvertInput()
   Protected path.s, info.s
-  path = OpenFileRequester("Select Audio File", "", "Audio Files (*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.wma;*.aac)|*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.wma;*.aac|All (*.*)|*.*", 0)
+  path = OpenFileRequester("Select Audio File", GetTabLastDir("audio_convert"), "Audio Files (*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.wma;*.aac)|*.mp3;*.wav;*.m4a;*.ogg;*.flac;*.wma;*.aac|All (*.*)|*.*", 0)
   If path = "" : ProcedureReturn : EndIf
+  SaveTabLastDir("audio_convert", path)
   
   gACInputPath = path
   SetGadgetText(#STR_AC_INPUT, path)

@@ -416,15 +416,17 @@ Procedure LoadImgSzInput()
   Protected filter.s = "Images (*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.tiff;*.tif;*.heic;*.heif)|*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.tiff;*.tif;*.heic;*.heif|All (*.*)|*.*"
   
   If mode = 0
-    path = OpenFileRequester("Select Image", "", filter, 0)
+    path = OpenFileRequester("Select Image", GetTabLastDir("image_size"), filter, 0)
     If path = "" : ProcedureReturn : EndIf
+    SaveTabLastDir("image_size", path)
     LoadImgSzSingleFile(path)
   ElseIf mode = 1
-    path = PathRequester("Select folder with images", "")
+    path = PathRequester("Select folder with images", GetTabLastDir("image_size"))
     If path = "" : ProcedureReturn : EndIf
+    SaveTabLastDir("image_size", path)
     LoadImgSzFolderPath(path)
   Else
-    path = OpenFileRequester("Select Images", "", filter, 0, #PB_Requester_MultiSelection)
+    path = OpenFileRequester("Select Images", GetTabLastDir("image_size"), filter, 0, #PB_Requester_MultiSelection)
     While path <> ""
       If IsImgSzSupported(path)
         AddElement(selectedFiles())
@@ -434,6 +436,7 @@ Procedure LoadImgSzInput()
       path = NextSelectedFileName()
     Wend
     If count = 0 : ProcedureReturn : EndIf
+    SaveTabLastDir("image_size", selectedFiles())
     
     ReDim gImgSzFiles(count - 1)
     gImgSzFileCount = count

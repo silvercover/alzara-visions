@@ -511,17 +511,19 @@ Procedure LoadImageInput()
   
   If mode = 0
     ; Single file
-    path = OpenFileRequester("Select Image", "", "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0)
+    path = OpenFileRequester("Select Image", GetTabLastDir("image_convert"), "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0)
     If path = "" : ProcedureReturn : EndIf
+    SaveTabLastDir("image_convert", path)
     LoadImageSingleFile(path)
   ElseIf mode = 1
     ; Folder
-    path = PathRequester("Select folder with images", "")
+    path = PathRequester("Select folder with images", GetTabLastDir("image_convert"))
     If path = "" : ProcedureReturn : EndIf
+    SaveTabLastDir("image_convert", path)
     LoadImageFolderPath(path)
   Else
     ; Multiple files
-    path = OpenFileRequester("Select Images", "", "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0, #PB_Requester_MultiSelection)
+    path = OpenFileRequester("Select Images", GetTabLastDir("image_convert"), "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0, #PB_Requester_MultiSelection)
     While path <> ""
       If IsImageSupported(path)
         AddElement(selectedFiles())
@@ -531,6 +533,7 @@ Procedure LoadImageInput()
       path = NextSelectedFileName()
     Wend
     If count = 0 : ProcedureReturn : EndIf
+    SaveTabLastDir("image_convert", selectedFiles())
     
     ReDim gImgFiles(count - 1)
     gImgFileCount = count

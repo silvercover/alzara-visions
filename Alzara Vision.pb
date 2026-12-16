@@ -1,6 +1,6 @@
 ﻿; ======================================================================
 ; Project : Alzara Vision
-; Version : 1.7.1
+; Version : 1.7.5
 ; Author  : Hamed Takmil (aka silvercover)
 ; Language: PureBasic 5.x / 6.x (Windows)
 ; Backend : ffmpeg.exe (place next to this executable)
@@ -8,9 +8,10 @@
 
 EnableExplicit
 UsePNGImageDecoder()
+UseJPEGImageDecoder()
 
 #WIN_MAIN = 0
-#APP_VERSION = "1.7.1"
+#APP_VERSION = "1.7.5"
 #APP_NAME    = "Alzara Vision"
 #APP_TITLE   = #APP_NAME + " " + #APP_VERSION
 #APP_AUTHOR  = "Hamed Takmil (aka silvercover)"
@@ -116,6 +117,8 @@ Enumeration Gadgets
   #BTN_REMOVE_ITEM
   #BTN_RELOAD_LIST  
   #BTN_SORT_AZ
+  #CANVAS_MV_TIMELINE
+  #BTN_MV_VIEW
   ; --- Audio Convert Tab ---
   #STR_AC_INPUT
   #BTN_BROWSE_AC
@@ -181,6 +184,8 @@ Enumeration Menus
   #MENU_ABOUT
 EndEnumeration
 
+#TIMER_MV_PROBE = 1
+
 Enumeration Images
   #IMG_TAB_VIDEO
   #IMG_TAB_AUDIO
@@ -224,7 +229,9 @@ Global gFFmpegPath.s = ""
 Global gExifToolPath.s = ""
 Global gAppDir.s = ""
 Global gLogFile.s = ""
+Global gSettingsFile.s = ""
 Global gTempDir.s = ""
+Global NewMap gLastTabDirs.s()
 
 Declare GetFluentState(gadget)
 Declare SetFluentState(gadget, val)
@@ -243,7 +250,48 @@ Procedure InitPaths()
   gFFmpegPath = gAppDir + "ffmpeg.exe"
   gExifToolPath = gAppDir + "exiftool.exe"
   gLogFile = gAppDir + "alzara_debug.log"
+  gSettingsFile = gAppDir + "alzara_settings.ini"
   gTempDir = GetTemporaryDirectory()
+EndProcedure
+
+Procedure LoadTabHistory()
+  If gSettingsFile = "" Or FileSize(gSettingsFile) <= 0 : ProcedureReturn : EndIf
+  If OpenPreferences(gSettingsFile)
+    PreferenceGroup("History")
+    If ExaminePreferenceKeys()
+      While NextPreferenceKey()
+        gLastTabDirs(PreferenceKeyName()) = PreferenceKeyValue()
+      Wend
+    EndIf
+    ClosePreferences()
+  EndIf
+EndProcedure
+
+Procedure.s GetTabLastDir(tabKey.s)
+  If FindMapElement(gLastTabDirs(), tabKey)
+    Protected dir.s = gLastTabDirs(tabKey)
+    If dir <> "" And FileSize(dir) = -2
+      ProcedureReturn dir
+    EndIf
+  EndIf
+  ProcedureReturn ""
+EndProcedure
+
+Procedure SaveTabLastDir(tabKey.s, path.s)
+  If path = "" : ProcedureReturn : EndIf
+  Protected dir.s = path
+  If FileSize(path) <> -2
+    dir = GetPathPart(path)
+  EndIf
+  If dir = "" : ProcedureReturn : EndIf
+  gLastTabDirs(tabKey) = dir
+  If gSettingsFile <> "" And CreatePreferences(gSettingsFile)
+    PreferenceGroup("History")
+    ForEach gLastTabDirs()
+      WritePreferenceString(MapKey(gLastTabDirs()), gLastTabDirs())
+    Next
+    ClosePreferences()
+  EndIf
 EndProcedure
 
 Procedure WriteLog(msg.s)
@@ -833,16 +881,17 @@ EndProcedure
 ; =====================================================================
 
 InitPaths()
+LoadTabHistory()
 gShlwapi = OpenLibrary(#PB_Any, "shlwapi.dll")
 WriteLog("=== " + #APP_TITLE + " Started ===")
 
-; Layout constants (inside 660 x 540 page container)
+; Layout constants (inside 660 x 600 page container)
 #PAD       = 20
 #CONTENT_W = 620
-#STAT_Y    = 512
-#PROG_Y    = 498
-#BTN_Y     = 456
-#CHK_Y     = 428
+#STAT_Y    = 572
+#PROG_Y    = 558
+#BTN_Y     = 516
+#CHK_Y     = 488
 #BH        = 34
 
 ; Right-aligned footer buttons
@@ -852,7 +901,7 @@ WriteLog("=== " + #APP_TITLE + " Started ===")
 #OF_X      = #PAD + #CONTENT_W - #OF_W
 #PL_X      = #OF_X - #PL_W - #BG
 
-If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB_Window_ScreenCentered)
+If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB_Window_ScreenCentered)
   SetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE, GetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE) | #WS_MINIMIZEBOX)
   Define dwmLib = OpenLibrary(#PB_Any, "dwmapi.dll")
   If dwmLib
@@ -879,7 +928,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   CanvasGadget(#CANVAS_HEADER, 0, 0, 860, 40)
   DrawFluentHeader()
   
-  CanvasGadget(#CANVAS_SIDEBAR, 0, 40, 200, 540)
+  CanvasGadget(#CANVAS_SIDEBAR, 0, 40, 200, 600)
   DrawFluentSidebar()
   
   Define tmpLbl.i, tmpCard.i
@@ -887,7 +936,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 0: MERGE VIDEO
   ; ============================================
-  gPageContainers(0) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(0) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(0), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Merge Video", "Combine multiple MP4 video parts sequentially without re-encoding.")
   
@@ -901,15 +950,18 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentButton(#BTN_BROWSE, 528, 10, 80, 24, "Browse...", 1, gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 304)
-    CreateFluentTable(#LIST_VIDEOS, 12, 10, 560, 246, "#", 40, "File Name", "Size", 100)
-    CreateFluentButton(#BTN_MOVE_UP, 580, 100, 28, 28, Chr($25B2), 1, gColSurface)
-    CreateFluentButton(#BTN_MOVE_DOWN, 580, 134, 28, 28, Chr($25BC), 1, gColSurface)
-    CreateFluentButton(#BTN_SORT_AZ, 12, 266, 76, 26, "Sort A-Z", 1, gColSurface)
-    CreateFluentButton(#BTN_RELOAD_LIST, 96, 266, 70, 26, "Reload", 1, gColSurface)
-    CreateFluentButton(#BTN_REMOVE_ITEM, 174, 266, 72, 26, "Remove", 2, gColSurface)
-    TextGadget(#TXT_MV_SUMMARY, 420, 271, 186, 18, "0 files", #PB_Text_Right)
+  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 364)
+    CreateFluentTable(#LIST_VIDEOS, 12, 10, 560, 150, "#", 40, "File Name", "Duration / Size", 150)
+    CreateFluentButton(#BTN_MOVE_UP, 580, 55, 28, 28, Chr($25B2), 1, gColSurface)
+    CreateFluentButton(#BTN_MOVE_DOWN, 580, 89, 28, 28, Chr($25BC), 1, gColSurface)
+    CanvasGadget(#CANVAS_MV_TIMELINE, 12, 166, 596, 150)
+    CreateFluentButton(#BTN_SORT_AZ, 12, 326, 76, 26, "Sort A-Z", 1, gColSurface)
+    CreateFluentButton(#BTN_RELOAD_LIST, 96, 326, 70, 26, "Reload", 1, gColSurface)
+    CreateFluentButton(#BTN_REMOVE_ITEM, 174, 326, 72, 26, "Remove", 2, gColSurface)
+    CreateFluentButton(#BTN_MV_VIEW, 254, 326, 108, 26, "View: Both", 1, gColSurface)
+    TextGadget(#TXT_MV_SUMMARY, 370, 331, 236, 18, "0 files", #PB_Text_Right)
     SetGadgetColor(#TXT_MV_SUMMARY, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MV_SUMMARY, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MV_SUMMARY, FontID(gFontBodySm))
+    DrawMVTimeline()
   CloseGadgetList()
   
   CreateFluentCheckBox(#CHK_CUSTOM_SAVE, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
@@ -927,7 +979,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 1: VIDEO SIZE
   ; ============================================
-  gPageContainers(1) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(1) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(1), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Video Size", "Compress MP4 video file size and scale resolution.")
   
@@ -984,7 +1036,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 2: MERGE AUDIO
   ; ============================================
-  gPageContainers(2) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(2) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(2), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Merge Audio", "Combine multiple audio tracks into MP3, OGG, WAV, FLAC, and more.")
   
@@ -998,14 +1050,14 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentButton(#BTN_MA_BROWSE, 528, 10, 80, 24, "Browse...", 1, gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 304)
-    CreateFluentTable(#LIST_MA_FILES, 12, 10, 560, 246, "#", 40, "File Name", "Size", 100)
-    CreateFluentButton(#BTN_MA_MOVE_UP, 580, 100, 28, 28, Chr($25B2), 1, gColSurface)
-    CreateFluentButton(#BTN_MA_MOVE_DOWN, 580, 134, 28, 28, Chr($25BC), 1, gColSurface)
+  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 364)
+    CreateFluentTable(#LIST_MA_FILES, 12, 10, 560, 306, "#", 40, "File Name", "Size", 100)
+    CreateFluentButton(#BTN_MA_MOVE_UP, 580, 130, 28, 28, Chr($25B2), 1, gColSurface)
+    CreateFluentButton(#BTN_MA_MOVE_DOWN, 580, 164, 28, 28, Chr($25BC), 1, gColSurface)
     
-    tmpLbl = TextGadget(#PB_Any, 12, 270, 88, 18, "Output Format:")
+    tmpLbl = TextGadget(#PB_Any, 12, 330, 88, 18, "Output Format:")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
-    CreateFluentCombo(#COMBO_MA_FORMAT, 102, 266, 140, 25)
+    CreateFluentCombo(#COMBO_MA_FORMAT, 102, 326, 140, 25)
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "MP3 (.mp3)")
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "OGG (.ogg)")
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "M4A (.m4a)")
@@ -1016,9 +1068,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "WMA (.wma)")
     SetGadgetState(#COMBO_MA_FORMAT, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 250, 270, 44, 18, "Bitrate:")
+    tmpLbl = TextGadget(#PB_Any, 250, 330, 44, 18, "Bitrate:")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
-    CreateFluentCombo(#COMBO_MA_BITRATE, 296, 266, 80, 25)
+    CreateFluentCombo(#COMBO_MA_BITRATE, 296, 326, 80, 25)
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "Auto")
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "128k")
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "192k")
@@ -1026,9 +1078,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "320k")
     SetGadgetState(#COMBO_MA_BITRATE, 2)
     
-    CreateFluentButton(#BTN_MA_SORT_AZ, 386, 266, 72, 26, "Sort A-Z", 1, gColSurface)
-    CreateFluentButton(#BTN_MA_RELOAD_LIST, 464, 266, 66, 26, "Reload", 1, gColSurface)
-    CreateFluentButton(#BTN_MA_REMOVE_ITEM, 536, 266, 70, 26, "Remove", 2, gColSurface)
+    CreateFluentButton(#BTN_MA_SORT_AZ, 386, 326, 72, 26, "Sort A-Z", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_RELOAD_LIST, 464, 326, 66, 26, "Reload", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_REMOVE_ITEM, 536, 326, 70, 26, "Remove", 2, gColSurface)
   CloseGadgetList()
   
   CreateFluentCheckBox(#CHK_CUSTOM_SAVE_MA, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
@@ -1047,7 +1099,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 3: EXTRACT AUDIO
   ; ============================================
-  gPageContainers(3) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(3) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(3), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Extract Audio", "Extract the audio track from any video file.")
   
@@ -1091,7 +1143,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 4: AUDIO CONVERT
   ; ============================================
-  gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(4), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Audio Convert", "Convert audio formats, adjust bitrate/sample rate, and edit ID3 tags.")
   
@@ -1187,7 +1239,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 5: IMAGE CONVERT
   ; ============================================
-  gPageContainers(5) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(5) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(5), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Convert", "Convert HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
   
@@ -1237,7 +1289,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 6: IMAGE SIZE
   ; ============================================
-  gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Size", "Resize single or multiple images by percentage or exact dimensions.")
   
@@ -1313,7 +1365,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   ; PAGE 7: METADATA REMOVER
   ; ============================================
-  gPageContainers(7) = ContainerGadget(#PB_Any, 200, 40, 660, 540, #PB_Container_Borderless)
+  gPageContainers(7) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(7), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Metadata Remover", "Remove EXIF, GPS, XMP, and IPTC metadata from images using ExifTool.")
   
@@ -1376,6 +1428,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
                         
                     Case 1 ; Video Size
                         If FileSize(droppedItem) >= 0
+                            SaveTabLastDir("video_size", droppedItem)
                             LoadInputFile(droppedItem)
                         EndIf
                         
@@ -1384,6 +1437,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
                         
                     Case 3 ; Extract Audio
                         If FileSize(droppedItem) >= 0
+                            SaveTabLastDir("extract_audio", droppedItem)
                             LoadAudioInputFile(droppedItem)
                         EndIf
                         
@@ -1420,6 +1474,11 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
                 EndSelect
             EndIf
       ; ---------------------------------------        
+      Case #PB_Event_Timer
+        If EventTimer() = #TIMER_MV_PROBE
+          HandleMVProbeTimer()
+        EndIf
+        
       Case #PB_Event_Menu
         Select EventMenu()
           Case #MENU_OPEN_LOG
@@ -1460,16 +1519,23 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #BTN_REMOVE_ITEM : If evT = #PB_EventType_LeftClick : RemoveSelectedItem() : EndIf
           Case #BTN_RELOAD_LIST : If evT = #PB_EventType_LeftClick : ReloadFolder() : EndIf
           Case #BTN_SORT_AZ : If evT = #PB_EventType_LeftClick : DoSortToggle() : EndIf
+          Case #BTN_MV_VIEW : If evT = #PB_EventType_LeftClick : ToggleMVViewMode() : EndIf
+          Case #CANVAS_MV_TIMELINE : HandleMVTimelineEvent(evT)
           Case #LIST_VIDEOS
-            If evT = #PB_EventType_LeftDoubleClick
+            If evT = #PB_EventType_LeftClick
+              DrawMVTimeline()
+            ElseIf evT = #PB_EventType_LeftDoubleClick
               PlaySelectedVideo()
             EndIf
           
           ; --- Video Size (Reduce) ---
           Case #BTN_BROWSE_FILE
             If evT = #PB_EventType_LeftClick
-              filePath = OpenFileRequester("Select MP4 Video", "", "MP4 Video (*.mp4)|*.mp4", 0)
-              If filePath <> "" : LoadInputFile(filePath) : EndIf
+              filePath = OpenFileRequester("Select MP4 Video", GetTabLastDir("video_size"), "MP4 Video (*.mp4)|*.mp4", 0)
+              If filePath <> ""
+                SaveTabLastDir("video_size", filePath)
+                LoadInputFile(filePath)
+              EndIf
             EndIf
           Case #TRACK_SIZE : UpdateSizePreview()
           Case #TRACK_DIM : UpdateDimPreview()
@@ -1490,8 +1556,11 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 580, #APP_TITLE, #PB_Window_BorderLess | #PB
           ; --- Extract Audio ---
           Case #BTN_BROWSE_AUDIO
             If evT = #PB_EventType_LeftClick
-              filePath = OpenFileRequester("Select Video File", "", "Video (*.mp4;*.mkv;*.avi;*.mov)|*.mp4;*.mkv;*.avi;*.mov|All (*.*)|*.*", 0)
-              If filePath <> "" : LoadAudioInputFile(filePath) : EndIf
+              filePath = OpenFileRequester("Select Video File", GetTabLastDir("extract_audio"), "Video (*.mp4;*.mkv;*.avi;*.mov)|*.mp4;*.mkv;*.avi;*.mov|All (*.*)|*.*", 0)
+              If filePath <> ""
+                SaveTabLastDir("extract_audio", filePath)
+                LoadAudioInputFile(filePath)
+              EndIf
             EndIf
           Case #BTN_EXTRACT : If evT = #PB_EventType_LeftClick : DoExtractAudio() : EndIf
           Case #BTN_OPEN_FOLDER_AUDIO : OpenFolder(gLastSavePathAudio)

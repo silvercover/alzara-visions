@@ -680,16 +680,23 @@ Procedure LoadImgMetaInput()
   Protected path.s, fileList.s = "", count = 0
 
   If mode = 0
-    path = OpenFileRequester("Select Image File", "", "Image Files (*.jpg;*.jpeg;*.png;*.webp;*.heic;*.tiff;*.bmp)|*.jpg;*.jpeg;*.png;*.webp;*.heic;*.heif;*.tiff;*.tif;*.bmp;*.gif;*.avif;*.dng|All Files (*.*)|*.*", 0)
-    If path <> "" : LoadImgMetaSingleFile(path) : EndIf
+    path = OpenFileRequester("Select Image File", GetTabLastDir("image_meta"), "Image Files (*.jpg;*.jpeg;*.png;*.webp;*.heic;*.tiff;*.bmp)|*.jpg;*.jpeg;*.png;*.webp;*.heic;*.heif;*.tiff;*.tif;*.bmp;*.gif;*.avif;*.dng|All Files (*.*)|*.*", 0)
+    If path <> ""
+      SaveTabLastDir("image_meta", path)
+      LoadImgMetaSingleFile(path)
+    EndIf
 
   ElseIf mode = 1
-    path = PathRequester("Select folder containing images", "")
-    If path <> "" : LoadImgMetaFolderPath(path) : EndIf
+    path = PathRequester("Select folder containing images", GetTabLastDir("image_meta"))
+    If path <> ""
+      SaveTabLastDir("image_meta", path)
+      LoadImgMetaFolderPath(path)
+    EndIf
 
   Else
-    path = OpenFileRequester("Select Image Files", "", "Image Files (*.jpg;*.jpeg;*.png;*.webp;*.heic;*.tiff;*.bmp)|*.jpg;*.jpeg;*.png;*.webp;*.heic;*.heif;*.tiff;*.tif;*.bmp;*.gif;*.avif;*.dng|All Files (*.*)|*.*", 0, #PB_Requester_MultiSelection)
+    path = OpenFileRequester("Select Image Files", GetTabLastDir("image_meta"), "Image Files (*.jpg;*.jpeg;*.png;*.webp;*.heic;*.tiff;*.bmp)|*.jpg;*.jpeg;*.png;*.webp;*.heic;*.heif;*.tiff;*.tif;*.bmp;*.gif;*.avif;*.dng|All Files (*.*)|*.*", 0, #PB_Requester_MultiSelection)
     If path <> ""
+      SaveTabLastDir("image_meta", path)
       While path <> ""
         If IsImgMetaSupported(path)
           fileList + path + #LF$
