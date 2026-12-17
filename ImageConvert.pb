@@ -1,6 +1,6 @@
 ﻿; ======================================================================
 ; Module : ImageConvert.pb
-; Purpose: Image format conversion (HEIC, PNG, WEBP, BMP, TIFF -> JPG/PNG/WEBP)
+; Purpose: Image format conversion (JPG, HEIC, PNG, WEBP, BMP, TIFF -> JPG/PNG/WEBP)
 ; Usage  : XIncludeFile "ImageConvert.pb" in main file
 ; Backend: ffmpeg.exe
 ; ======================================================================
@@ -15,14 +15,14 @@ Global Dim gImgFiles.s(0)
 Global gImgFileCount = 0
 
 ; Supported input extensions
-#IMG_INPUT_EXTS = "heic|heif|png|webp|bmp|tiff|tif"
+#IMG_INPUT_EXTS = "jpg|jpeg|heic|heif|png|webp|bmp|tiff|tif"
 
 ; =====================================================================
 ; Check if file extension is a supported image input
 ; =====================================================================
 Procedure IsImageSupported(fileName.s)
   Protected ext.s = LCase(GetExtensionPart(fileName))
-  If ext = "heic" Or ext = "heif" Or ext = "png" Or ext = "webp" Or ext = "bmp" Or ext = "tiff" Or ext = "tif"
+  If ext = "jpg" Or ext = "jpeg" Or ext = "heic" Or ext = "heif" Or ext = "png" Or ext = "webp" Or ext = "bmp" Or ext = "tiff" Or ext = "tif"
     ProcedureReturn #True
   EndIf
   ProcedureReturn #False
@@ -254,6 +254,9 @@ Procedure DoImageConvert()
       If savePath = "" : ProcedureReturn : EndIf
     Else
       savePath = baseFolder + baseName + "." + outExt
+      If LCase(gImgInputPath) = LCase(savePath)
+        savePath = baseFolder + baseName + "_converted." + outExt
+      EndIf
     EndIf
     
     SetFluentButtonDisabled(#BTN_IMG_CONVERT, #True) : SetFluentButtonDisabled(#BTN_BROWSE_IMG, #True)
@@ -511,7 +514,7 @@ Procedure LoadImageInput()
   
   If mode = 0
     ; Single file
-    path = OpenFileRequester("Select Image", GetTabLastDir("image_convert"), "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0)
+    path = OpenFileRequester("Select Image", GetTabLastDir("image_convert"), "Images (*.jpg;*.jpeg;*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.jpg;*.jpeg;*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0)
     If path = "" : ProcedureReturn : EndIf
     SaveTabLastDir("image_convert", path)
     LoadImageSingleFile(path)
@@ -523,7 +526,7 @@ Procedure LoadImageInput()
     LoadImageFolderPath(path)
   Else
     ; Multiple files
-    path = OpenFileRequester("Select Images", GetTabLastDir("image_convert"), "Images (*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0, #PB_Requester_MultiSelection)
+    path = OpenFileRequester("Select Images", GetTabLastDir("image_convert"), "Images (*.jpg;*.jpeg;*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif)|*.jpg;*.jpeg;*.heic;*.heif;*.png;*.webp;*.bmp;*.tiff;*.tif|All (*.*)|*.*", 0, #PB_Requester_MultiSelection)
     While path <> ""
       If IsImageSupported(path)
         AddElement(selectedFiles())

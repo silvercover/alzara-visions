@@ -1374,7 +1374,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
-  CreatePageHeader(#PAD, 14, "Image Convert", "Convert HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
+  CreatePageHeader(#PAD, 14, "Image Convert", "Convert JPG, HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
     CreateFluentCombo(#COMBO_IMG_MODE, 12, 8, 130, 24)

@@ -180,8 +180,12 @@ Procedure DrawFluentHeader()
   If Not IsGadget(#CANVAS_HEADER) : ProcedureReturn : EndIf
   Protected w = GadgetWidth(#CANVAS_HEADER)
   Protected h = GadgetHeight(#CANVAS_HEADER)
+  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   
-  If StartVectorDrawing(CanvasVectorOutput(#CANVAS_HEADER))
+  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  If Not buf : ProcedureReturn : EndIf
+  
+  If StartVectorDrawing(ImageVectorOutput(buf))
     VectorSourceColor(VCol(gColSurface))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -235,7 +239,7 @@ Procedure DrawFluentHeader()
     StopVectorDrawing()
   EndIf
   
-  Protected hdc = StartDrawing(CanvasOutput(#CANVAS_HEADER))
+  Protected hdc = StartDrawing(ImageOutput(buf))
   If hdc
     If gHeaderIcon = 0
       gHeaderIcon = LoadImage_(0, gAppDir + "icon.ico", #IMAGE_ICON, 24, 24, #LR_LOADFROMFILE)
@@ -255,6 +259,12 @@ Procedure DrawFluentHeader()
     If gHoverHdrBtn = 1 : DrawText(w - 144, 13, "About", gColText) : Else : DrawText(w - 144, 13, "About", gColTextMuted) : EndIf
     StopDrawing()
   EndIf
+  
+  If StartDrawing(CanvasOutput(#CANVAS_HEADER))
+    DrawImage(ImageID(buf), 0, 0)
+    StopDrawing()
+  EndIf
+  FreeImage(buf)
 EndProcedure
 
 Procedure HandleHeaderEvent(evType)
@@ -315,9 +325,13 @@ Procedure DrawFluentSidebar()
   If Not IsGadget(#CANVAS_SIDEBAR) : ProcedureReturn : EndIf
   Protected w = GadgetWidth(#CANVAS_SIDEBAR)
   Protected h = GadgetHeight(#CANVAS_SIDEBAR)
+  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected i, txtCol, ic
   
-  If StartVectorDrawing(CanvasVectorOutput(#CANVAS_SIDEBAR))
+  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  If Not buf : ProcedureReturn : EndIf
+  
+  If StartVectorDrawing(ImageVectorOutput(buf))
     VectorSourceColor(VCol(gColSidebar))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -351,7 +365,7 @@ Procedure DrawFluentSidebar()
     StopVectorDrawing()
   EndIf
   
-  If StartDrawing(CanvasOutput(#CANVAS_SIDEBAR))
+  If StartDrawing(ImageOutput(buf))
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontSection))
     DrawText(20, 14, "VIDEO", gColTextMuted)
@@ -373,6 +387,12 @@ Procedure DrawFluentSidebar()
     Next
     StopDrawing()
   EndIf
+  
+  If StartDrawing(CanvasOutput(#CANVAS_SIDEBAR))
+    DrawImage(ImageID(buf), 0, 0)
+    StopDrawing()
+  EndIf
+  FreeImage(buf)
 EndProcedure
 
 Procedure SwitchTab(newTab)
@@ -515,6 +535,7 @@ Procedure DrawFluentButton(gadget)
   
   Protected w = GadgetWidth(gadget)
   Protected h = GadgetHeight(gadget)
+  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected bgCol, fgCol, borderCol = -1
   
   If gFluentBtns()\disabled
@@ -536,7 +557,10 @@ Procedure DrawFluentButton(gadget)
     EndSelect
   EndIf
   
-  If StartVectorDrawing(CanvasVectorOutput(gadget))
+  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  If Not buf : ProcedureReturn : EndIf
+  
+  If StartVectorDrawing(ImageVectorOutput(buf))
     VectorSourceColor(VCol(gFluentBtns()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -556,7 +580,7 @@ Procedure DrawFluentButton(gadget)
     StopVectorDrawing()
   EndIf
   
-  If StartDrawing(CanvasOutput(gadget))
+  If StartDrawing(ImageOutput(buf))
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontLabel))
     Protected tw = TextWidth(gFluentBtns()\text)
@@ -564,6 +588,12 @@ Procedure DrawFluentButton(gadget)
     DrawText((w - tw) / 2, (h - th) / 2, gFluentBtns()\text, fgCol)
     StopDrawing()
   EndIf
+  
+  If StartDrawing(CanvasOutput(gadget))
+    DrawImage(ImageID(buf), 0, 0)
+    StopDrawing()
+  EndIf
+  FreeImage(buf)
 EndProcedure
 
 Procedure CreateFluentButton(gadget, x, y, w, h, text.s, variant = 0, parentBg = -1)
@@ -611,10 +641,14 @@ Procedure DrawFluentCheckBox(gadget)
   
   Protected w = GadgetWidth(gadget)
   Protected h = GadgetHeight(gadget)
+  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected cy.d = h / 2.0
   Protected bx.d = 1.0, by.d = cy - 8.0
   
-  If StartVectorDrawing(CanvasVectorOutput(gadget))
+  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  If Not buf : ProcedureReturn : EndIf
+  
+  If StartVectorDrawing(ImageVectorOutput(buf))
     VectorSourceColor(VCol(gFluentChecks()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -649,7 +683,7 @@ Procedure DrawFluentCheckBox(gadget)
     StopVectorDrawing()
   EndIf
   
-  If StartDrawing(CanvasOutput(gadget))
+  If StartDrawing(ImageOutput(buf))
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontBody))
     Protected fgCol = gColText
@@ -658,6 +692,12 @@ Procedure DrawFluentCheckBox(gadget)
     DrawText(24, (h - th) / 2, gFluentChecks()\text, fgCol)
     StopDrawing()
   EndIf
+  
+  If StartDrawing(CanvasOutput(gadget))
+    DrawImage(ImageID(buf), 0, 0)
+    StopDrawing()
+  EndIf
+  FreeImage(buf)
 EndProcedure
 
 Procedure CreateFluentCheckBox(gadget, x, y, w, h, text.s, parentBg = -1, checked = #False)
@@ -836,6 +876,7 @@ Procedure DrawFluentTable(gadget)
   
   Protected w = GadgetWidth(gadget)
   Protected h = GadgetHeight(gadget)
+  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected hdrH = gFluentTables()\headerHeight
   Protected rowH = gFluentTables()\rowHeight
   Protected w0 = gFluentTables()\w0
@@ -851,7 +892,10 @@ Procedure DrawFluentTable(gadget)
   EndIf
   If totalRows <= visibleRows : gFluentTables()\scrollOffset = 0 : EndIf
   
-  If StartVectorDrawing(CanvasVectorOutput(gadget))
+  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  If Not buf : ProcedureReturn : EndIf
+  
+  If StartVectorDrawing(ImageVectorOutput(buf))
     VectorSourceColor(VCol(gColSurface))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -911,7 +955,7 @@ Procedure DrawFluentTable(gadget)
     StopVectorDrawing()
   EndIf
   
-  If StartDrawing(CanvasOutput(gadget))
+  If StartDrawing(ImageOutput(buf))
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontBodySm))
     DrawText(12, (hdrH - 14) / 2, gFluentTables()\h0, gColTextMuted)
@@ -942,6 +986,12 @@ Procedure DrawFluentTable(gadget)
     Next
     StopDrawing()
   EndIf
+  
+  If StartDrawing(CanvasOutput(gadget))
+    DrawImage(ImageID(buf), 0, 0)
+    StopDrawing()
+  EndIf
+  FreeImage(buf)
 EndProcedure
 
 Procedure CreateFluentTable(gadget, x, y, w, h, h0.s, w0, h1.s, h2.s, w2)
@@ -1148,11 +1198,15 @@ Procedure DrawFluentInfoBar(gadget)
   
   Protected w = GadgetWidth(gadget)
   Protected h = GadgetHeight(gadget)
+  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected txt.s = gFluentInfoBars()\text
   Protected cx.d = 14.0
   Protected cy.d = h / 2.0
   
-  If StartVectorDrawing(CanvasVectorOutput(gadget))
+  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  If Not buf : ProcedureReturn : EndIf
+  
+  If StartVectorDrawing(ImageVectorOutput(buf))
     VectorSourceColor(VCol(gFluentInfoBars()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -1182,7 +1236,7 @@ Procedure DrawFluentInfoBar(gadget)
   EndIf
   
   If txt <> ""
-    If StartDrawing(CanvasOutput(gadget))
+    If StartDrawing(ImageOutput(buf))
       DrawingMode(#PB_2DDrawing_Transparent)
       DrawingFont(FontID(gFontBodySm))
       Protected ty = (h - TextHeight(txt)) / 2
@@ -1190,6 +1244,12 @@ Procedure DrawFluentInfoBar(gadget)
       StopDrawing()
     EndIf
   EndIf
+  
+  If StartDrawing(CanvasOutput(gadget))
+    DrawImage(ImageID(buf), 0, 0)
+    StopDrawing()
+  EndIf
+  FreeImage(buf)
 EndProcedure
 
 Procedure CreateFluentInfoBar(gadget, x, y, w, h, text.s = "", parentBg = -1)
