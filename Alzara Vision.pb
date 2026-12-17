@@ -423,18 +423,19 @@ Procedure ShowAbout()
   msg + "express or implied. No guarantee of fitness for any purpose is" + #CRLF$
   msg + "provided. Use at your own risk." + #CRLF$
   msg + "This software is FREE for personal and commercial use." + #CRLF$ + #CRLF$
-  msg + "--- Third-Party Credits ---" + #CRLF$
-  msg + "This application uses FFmpeg for video, audio, and image processing." + #CRLF$
-  msg + "FFmpeg version: " + ver + #CRLF$
-  msg + "FFmpeg is a trademark of Fabrice Bellard, originator of the" + #CRLF$
-  msg + "FFmpeg project. Licensed under the GNU General Public License." + #CRLF$
+  msg + "--- Third-Party Credits ---" + #CRLF$ + #CRLF$
+  msg + "[FFmpeg]" + #CRLF$
+  msg + "Used for video, audio, and image processing." + #CRLF$
+  msg + "Version: " + ver + #CRLF$
+  msg + "Trademark of Fabrice Bellard. Licensed under the GNU GPL." + #CRLF$
   msg + "https://ffmpeg.org" + #CRLF$ + #CRLF$
-  msg + "Image metadata inspection and removal is powered by ExifTool." + #CRLF$
-  msg + "ExifTool version: " + exifVer + #CRLF$
+  msg + "[ExifTool]" + #CRLF$
+  msg + "Used for image metadata inspection and removal." + #CRLF$
+  msg + "Version: " + exifVer + #CRLF$
   msg + "Created by Phil Harvey. Licensed under Perl Artistic / GPL." + #CRLF$
   msg + "https://exiftool.org" + #CRLF$ + #CRLF$
-  msg + "Special thanks to the FFmpeg team, Phil Harvey, and all open-source" + #CRLF$
-  msg + "contributors for making these incredible tools freely available."
+  msg + "Special thanks to the FFmpeg team, Phil Harvey, and all" + #CRLF$
+  msg + "open-source contributors for making these tools freely available."
   MessageRequester("About " + #APP_NAME, msg)
 EndProcedure
 
