@@ -72,8 +72,8 @@ Structure SidebarItem
   h.i
 EndStructure
 
-Global Dim gSideItems.SidebarItem(7)
-Global Dim gPageContainers.i(7)
+Global Dim gSideItems.SidebarItem(8)
+Global Dim gPageContainers.i(8)
 
 ; --- Fluent Button Registry ---
 Structure FluentBtnInfo
@@ -162,14 +162,15 @@ Procedure InitFluentTheme()
   gFontLabel   = LoadFont(#PB_Any, "Inter", 9, #PB_Font_Bold)
   gFontMono    = LoadFont(#PB_Any, "Consolas", 9)
   
-  gSideItems(0)\label = "Merge Video"   : gSideItems(0)\section = "VIDEO" : gSideItems(0)\iconId = #IMG_NAV_0 : gSideItems(0)\iconActId = #IMG_NAV_0_ACT : gSideItems(0)\y = 34  : gSideItems(0)\h = 34
-  gSideItems(1)\label = "Video Size"    : gSideItems(1)\section = ""      : gSideItems(1)\iconId = #IMG_NAV_1 : gSideItems(1)\iconActId = #IMG_NAV_1_ACT : gSideItems(1)\y = 70  : gSideItems(1)\h = 34
-  gSideItems(2)\label = "Merge Audio"   : gSideItems(2)\section = "AUDIO" : gSideItems(2)\iconId = #IMG_NAV_2 : gSideItems(2)\iconActId = #IMG_NAV_2_ACT : gSideItems(2)\y = 140 : gSideItems(2)\h = 34
-  gSideItems(3)\label = "Extract Audio" : gSideItems(3)\section = ""      : gSideItems(3)\iconId = #IMG_NAV_3 : gSideItems(3)\iconActId = #IMG_NAV_3_ACT : gSideItems(3)\y = 176 : gSideItems(3)\h = 34
-  gSideItems(4)\label = "Audio Convert" : gSideItems(4)\section = ""      : gSideItems(4)\iconId = #IMG_NAV_4 : gSideItems(4)\iconActId = #IMG_NAV_4_ACT : gSideItems(4)\y = 212 : gSideItems(4)\h = 34
-  gSideItems(5)\label = "Image Convert" : gSideItems(5)\section = "IMAGE" : gSideItems(5)\iconId = #IMG_NAV_5 : gSideItems(5)\iconActId = #IMG_NAV_5_ACT : gSideItems(5)\y = 282 : gSideItems(5)\h = 34
-  gSideItems(6)\label = "Image Size"       : gSideItems(6)\section = ""      : gSideItems(6)\iconId = #IMG_NAV_6 : gSideItems(6)\iconActId = #IMG_NAV_6_ACT : gSideItems(6)\y = 318 : gSideItems(6)\h = 34
-  gSideItems(7)\label = "Metadata Remover" : gSideItems(7)\section = ""      : gSideItems(7)\iconId = #IMG_NAV_7 : gSideItems(7)\iconActId = #IMG_NAV_7_ACT : gSideItems(7)\y = 354 : gSideItems(7)\h = 34
+  gSideItems(0)\label = "Merge Video"      : gSideItems(0)\section = "VIDEO" : gSideItems(0)\iconId = #IMG_NAV_0 : gSideItems(0)\iconActId = #IMG_NAV_0_ACT : gSideItems(0)\y = 34  : gSideItems(0)\h = 34
+  gSideItems(1)\label = "Video Size"       : gSideItems(1)\section = ""      : gSideItems(1)\iconId = #IMG_NAV_1 : gSideItems(1)\iconActId = #IMG_NAV_1_ACT : gSideItems(1)\y = 70  : gSideItems(1)\h = 34
+  gSideItems(2)\label = "Video Convert"    : gSideItems(2)\section = ""      : gSideItems(2)\iconId = #IMG_NAV_5 : gSideItems(2)\iconActId = #IMG_NAV_5_ACT : gSideItems(2)\y = 106 : gSideItems(2)\h = 34
+  gSideItems(3)\label = "Merge Audio"      : gSideItems(3)\section = "AUDIO" : gSideItems(3)\iconId = #IMG_NAV_2 : gSideItems(3)\iconActId = #IMG_NAV_2_ACT : gSideItems(3)\y = 176 : gSideItems(3)\h = 34
+  gSideItems(4)\label = "Extract Audio"    : gSideItems(4)\section = ""      : gSideItems(4)\iconId = #IMG_NAV_3 : gSideItems(4)\iconActId = #IMG_NAV_3_ACT : gSideItems(4)\y = 212 : gSideItems(4)\h = 34
+  gSideItems(5)\label = "Audio Convert"    : gSideItems(5)\section = ""      : gSideItems(5)\iconId = #IMG_NAV_4 : gSideItems(5)\iconActId = #IMG_NAV_4_ACT : gSideItems(5)\y = 248 : gSideItems(5)\h = 34
+  gSideItems(6)\label = "Image Convert"    : gSideItems(6)\section = "IMAGE" : gSideItems(6)\iconId = #IMG_NAV_5 : gSideItems(6)\iconActId = #IMG_NAV_5_ACT : gSideItems(6)\y = 318 : gSideItems(6)\h = 34
+  gSideItems(7)\label = "Image Size"       : gSideItems(7)\section = ""      : gSideItems(7)\iconId = #IMG_NAV_6 : gSideItems(7)\iconActId = #IMG_NAV_6_ACT : gSideItems(7)\y = 354 : gSideItems(7)\h = 34
+  gSideItems(8)\label = "Metadata Remover" : gSideItems(8)\section = ""      : gSideItems(8)\iconId = #IMG_NAV_7 : gSideItems(8)\iconActId = #IMG_NAV_7_ACT : gSideItems(8)\y = 390 : gSideItems(8)\h = 34
 EndProcedure
 
 ; =====================================================================
@@ -325,7 +326,7 @@ Procedure DrawFluentSidebar()
     AddPathBox(w - 1, 0, 1, h)
     FillPath()
     
-    For i = 0 To 7
+    For i = 0 To 8
       If i = gActiveTab
         AddRoundRectPath(12, gSideItems(i)\y, w - 24, gSideItems(i)\h, 6)
         VectorSourceColor(VCol(gColSurfaceAct))
@@ -354,10 +355,10 @@ Procedure DrawFluentSidebar()
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontSection))
     DrawText(20, 14, "VIDEO", gColTextMuted)
-    DrawText(20, 120, "AUDIO", gColTextMuted)
-    DrawText(20, 262, "IMAGE", gColTextMuted)
+    DrawText(20, 156, "AUDIO", gColTextMuted)
+    DrawText(20, 298, "IMAGE", gColTextMuted)
     
-    For i = 0 To 7
+    For i = 0 To 8
       If i = gActiveTab
         txtCol = gColPrimary
         DrawingFont(FontID(gFontLabel))
@@ -375,7 +376,7 @@ Procedure DrawFluentSidebar()
 EndProcedure
 
 Procedure SwitchTab(newTab)
-  If newTab < 0 Or newTab > 7 : ProcedureReturn : EndIf
+  If newTab < 0 Or newTab > 8 : ProcedureReturn : EndIf
   If newTab = gActiveTab : ProcedureReturn : EndIf
   If IsGadget(gPageContainers(gActiveTab))
     HideGadget(gPageContainers(gActiveTab), #True)
@@ -393,7 +394,7 @@ Procedure HandleSidebarEvent(evType)
   Protected i, hit = -1
   
   If mx >= 12 And mx <= 188
-    For i = 0 To 7
+    For i = 0 To 8
       If my >= gSideItems(i)\y And my <= gSideItems(i)\y + gSideItems(i)\h
         hit = i : Break
       EndIf

@@ -1,6 +1,6 @@
 ﻿; ======================================================================
 ; Project : Alzara Vision
-; Version : 1.7.5
+; Version : 1.8.0
 ; Author  : Hamed Takmil (aka silvercover)
 ; Language: PureBasic 5.x / 6.x (Windows)
 ; Backend : ffmpeg.exe (place next to this executable)
@@ -11,7 +11,7 @@ UsePNGImageDecoder()
 UseJPEGImageDecoder()
 
 #WIN_MAIN = 0
-#APP_VERSION = "1.7.5"
+#APP_VERSION = "1.8.0"
 #APP_NAME    = "Alzara Vision"
 #APP_TITLE   = #APP_NAME + " " + #APP_VERSION
 #APP_AUTHOR  = "Hamed Takmil (aka silvercover)"
@@ -176,6 +176,24 @@ Enumeration Gadgets
   #BTN_OPEN_FOLDER_IMGMETA
   #PROG_IMGMETA
   #TXT_STATUS_IMGMETA
+  ; --- Video Convert Tab ---
+  #STR_VC_INPUT
+  #BTN_BROWSE_VC
+  #TXT_VC_INFO
+  #COMBO_VC_FORMAT
+  #COMBO_VC_QUALITY
+  #COMBO_VC_RES
+  #COMBO_VC_FPS
+  #COMBO_VC_PRESET
+  #COMBO_VC_AUDIO
+  #TXT_VC_HINT
+  #CHK_CUSTOM_SAVE_VC
+  #BTN_VC_CONVERT
+  #BTN_CANCEL_VC
+  #BTN_PLAY_VC
+  #BTN_OPEN_FOLDER_VC
+  #PROG_VC
+  #TXT_STATUS_VC
   
 EndEnumeration
 
@@ -382,8 +400,23 @@ Procedure.s GetFFmpegVersion()
   ProcedureReturn result
 EndProcedure
 
+Procedure.s GetExifToolVersion()
+  If FileSize(gExifToolPath) <= 0 : ProcedureReturn "Not found" : EndIf
+  Protected batFile.s = gTempDir + "alzara_exifver.bat"
+  Protected outFile.s = gTempDir + "alzara_exifver_out.txt"
+  Protected result.s = "Unknown", allOutput.s
+  If FileSize(outFile) >= 0 : DeleteFile(outFile) : EndIf
+  Protected cmd.s = Chr(34) + gExifToolPath + Chr(34) + " -ver >" + Chr(34) + outFile + Chr(34) + " 2>&1"
+  If WriteBatFile(batFile, cmd) <> "" : RunBatAndWait(batFile) : Delay(50) : EndIf
+  allOutput = Trim(ReplaceString(ReplaceString(ReadEntireFile(outFile), Chr(13), ""), Chr(10), ""))
+  If allOutput <> "" : result = allOutput : EndIf
+  DeleteFile(batFile) : DeleteFile(outFile)
+  ProcedureReturn result
+EndProcedure
+
 Procedure ShowAbout()
   Protected ver.s = GetFFmpegVersion()
+  Protected exifVer.s = GetExifToolVersion()
   Protected msg.s = #APP_TITLE + #CRLF$
   msg + "Created by " + #APP_AUTHOR + #CRLF$ + #CRLF$
   msg + "This software is provided 'AS IS', without warranty of any kind," + #CRLF$
@@ -391,15 +424,17 @@ Procedure ShowAbout()
   msg + "provided. Use at your own risk." + #CRLF$
   msg + "This software is FREE for personal and commercial use." + #CRLF$ + #CRLF$
   msg + "--- Third-Party Credits ---" + #CRLF$
-  msg + "This application uses FFmpeg for all media processing." + #CRLF$
+  msg + "This application uses FFmpeg for video, audio, and image processing." + #CRLF$
   msg + "FFmpeg version: " + ver + #CRLF$
   msg + "FFmpeg is a trademark of Fabrice Bellard, originator of the" + #CRLF$
   msg + "FFmpeg project. Licensed under the GNU General Public License." + #CRLF$
   msg + "https://ffmpeg.org" + #CRLF$ + #CRLF$
-  msg + "Image conversion powered by FFmpeg's image processing capabilities." + #CRLF$
-  msg + "Supported formats: HEIC, HEIF, PNG, WEBP, BMP, TIFF." + #CRLF$ + #CRLF$
-  msg + "Special thanks to the FFmpeg team and all contributors for" + #CRLF$
-  msg + "making such an incredible open-source tool freely available."
+  msg + "Image metadata inspection and removal is powered by ExifTool." + #CRLF$
+  msg + "ExifTool version: " + exifVer + #CRLF$
+  msg + "Created by Phil Harvey. Licensed under Perl Artistic / GPL." + #CRLF$
+  msg + "https://exiftool.org" + #CRLF$ + #CRLF$
+  msg + "Special thanks to the FFmpeg team, Phil Harvey, and all open-source" + #CRLF$
+  msg + "contributors for making these incredible tools freely available."
   MessageRequester("About " + #APP_NAME, msg)
 EndProcedure
 
@@ -827,6 +862,7 @@ EndProcedure
 
 XIncludeFile "FluentUI.pb"
 XIncludeFile "MergeVideo.pb"
+XIncludeFile "VideoConvert.pb"
 XIncludeFile "ImageConvert.pb"
 XIncludeFile "ImageSize.pb"
 XIncludeFile "ImageMetadata.pb"
@@ -835,7 +871,7 @@ XIncludeFile "MergeAudio.pb"
 
 Procedure SyncFluentButtons()
   Protected i, g, en
-  Protected Dim btns(27)
+  Protected Dim btns(29)
   btns(0) = #BTN_MERGE
   btns(1) = #BTN_REDUCE
   btns(2) = #BTN_MA_MERGE
@@ -864,7 +900,9 @@ Procedure SyncFluentButtons()
   btns(25) = #BTN_OPEN_FOLDER_MA
   btns(26) = #BTN_PLAY_VIDEO
   btns(27) = #BTN_PLAY_AUDIO
-  For i = 0 To 27
+  btns(28) = #BTN_VC_CONVERT
+  btns(29) = #BTN_BROWSE_VC
+  For i = 0 To 29
     g = btns(i)
     If IsGadget(g) And FindMapElement(gFluentBtns(), Str(g))
       en = Bool(IsWindowEnabled_(GadgetID(g)) = 0)
@@ -1034,10 +1072,104 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   HideGadget(gPageContainers(1), #True)
   
   ; ============================================
-  ; PAGE 2: MERGE AUDIO
+  ; PAGE 2: VIDEO CONVERT
   ; ============================================
   gPageContainers(2) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(2), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Video Convert", "Convert video formats, adjust quality, resolution, frame rate, and audio.")
+  
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+    tmpLbl = TextGadget(#PB_Any, 12, 11, 85, 18, "Input Video:")
+    SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
+    CreateFluentInput(#STR_VC_INPUT, 100, 8, 420, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_VC, 528, 8, 80, 24, "Browse...", 1, gColSurface)
+    CreateFluentInfoBar(#TXT_VC_INFO, 12, 35, 596, 22, "", gColSurface)
+  CloseGadgetList()
+  
+  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 134)
+    tmpLbl = TextGadget(#PB_Any, 14, 10, 260, 16, "Output Format") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_VC_FORMAT, 14, 30, 284, 25)
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "MP4 (H.264 - Universal)")
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "MP4 (H.265 / HEVC - Smaller)")
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "MKV (H.264 - Flexible)")
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "MKV (H.265 / HEVC)")
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "WebM (VP9 - Web)")
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "MOV (H.264 - Apple / Edit)")
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "AVI (MPEG-4 - Legacy)")
+    AddGadgetItem(#COMBO_VC_FORMAT, -1, "GIF (Animated)")
+    SetGadgetState(#COMBO_VC_FORMAT, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 314, 10, 260, 16, "Quality / Compression") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_VC_QUALITY, 314, 30, 286, 25)
+    AddGadgetItem(#COMBO_VC_QUALITY, -1, "Copy Video (Remux - Fastest)")
+    AddGadgetItem(#COMBO_VC_QUALITY, -1, "High Quality (CRF 18)")
+    AddGadgetItem(#COMBO_VC_QUALITY, -1, "Balanced / Medium (CRF 23)")
+    AddGadgetItem(#COMBO_VC_QUALITY, -1, "Small Size (CRF 28)")
+    AddGadgetItem(#COMBO_VC_QUALITY, -1, "Very Small (CRF 32)")
+    SetGadgetState(#COMBO_VC_QUALITY, 2)
+    
+    tmpLbl = TextGadget(#PB_Any, 14, 70, 180, 16, "Resolution") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_VC_RES, 14, 90, 186, 25)
+    AddGadgetItem(#COMBO_VC_RES, -1, "Original (Keep)")
+    AddGadgetItem(#COMBO_VC_RES, -1, "4K (2160p)")
+    AddGadgetItem(#COMBO_VC_RES, -1, "1080p (Full HD)")
+    AddGadgetItem(#COMBO_VC_RES, -1, "720p (HD)")
+    AddGadgetItem(#COMBO_VC_RES, -1, "480p (SD)")
+    AddGadgetItem(#COMBO_VC_RES, -1, "360p")
+    SetGadgetState(#COMBO_VC_RES, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 214, 70, 180, 16, "Frame Rate (FPS)") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_VC_FPS, 214, 90, 186, 25)
+    AddGadgetItem(#COMBO_VC_FPS, -1, "Original (Keep)")
+    AddGadgetItem(#COMBO_VC_FPS, -1, "60 fps")
+    AddGadgetItem(#COMBO_VC_FPS, -1, "30 fps")
+    AddGadgetItem(#COMBO_VC_FPS, -1, "24 fps")
+    AddGadgetItem(#COMBO_VC_FPS, -1, "15 fps")
+    AddGadgetItem(#COMBO_VC_FPS, -1, "10 fps")
+    SetGadgetState(#COMBO_VC_FPS, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 414, 70, 180, 16, "Encoding Speed") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_VC_PRESET, 414, 90, 186, 25)
+    AddGadgetItem(#COMBO_VC_PRESET, -1, "Fast")
+    AddGadgetItem(#COMBO_VC_PRESET, -1, "Medium (Balanced)")
+    AddGadgetItem(#COMBO_VC_PRESET, -1, "Slow (Smaller file)")
+    SetGadgetState(#COMBO_VC_PRESET, 1)
+  CloseGadgetList()
+  
+  tmpCard = CreateCard(#PAD, 278, #CONTENT_W, 70)
+    tmpLbl = TextGadget(#PB_Any, 14, 10, 260, 16, "Audio Track") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_VC_AUDIO, 14, 30, 284, 25)
+    AddGadgetItem(#COMBO_VC_AUDIO, -1, "Auto (Recommended)")
+    AddGadgetItem(#COMBO_VC_AUDIO, -1, "Copy Original (No re-encode)")
+    AddGadgetItem(#COMBO_VC_AUDIO, -1, "AAC 192k (High)")
+    AddGadgetItem(#COMBO_VC_AUDIO, -1, "AAC 128k (Standard)")
+    AddGadgetItem(#COMBO_VC_AUDIO, -1, "Mute / Remove Audio")
+    SetGadgetState(#COMBO_VC_AUDIO, 0)
+    
+    TextGadget(#TXT_VC_HINT, 314, 34, 286, 24, "H.264 + AAC: best compatibility across all devices.")
+    SetGadgetColor(#TXT_VC_HINT, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_VC_HINT, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_VC_HINT, FontID(gFontBodySm))
+  CloseGadgetList()
+  
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_VC, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_VC_CONVERT, #PAD, #BTN_Y, 140, #BH, "Convert Video", 0)
+  SetFluentButtonDisabled(#BTN_VC_CONVERT, #True)
+  ButtonGadget(#BTN_CANCEL_VC, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
+  HideGadget(#BTN_CANCEL_VC, #True)
+  ButtonGadget(#BTN_PLAY_VC, #PL_X, #BTN_Y, #PL_W, #BH, "Play Video")
+  HideGadget(#BTN_PLAY_VC, #True)
+  ButtonGadget(#BTN_OPEN_FOLDER_VC, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
+  HideGadget(#BTN_OPEN_FOLDER_VC, #True)
+  CreateFluentProgress(#PROG_VC, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
+  TextGadget(#TXT_STATUS_VC, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a video file or drop one here.")
+  SetGadgetColor(#TXT_STATUS_VC, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_VC, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(2), #True)
+  
+  ; ============================================
+  ; PAGE 3: MERGE AUDIO
+  ; ============================================
+  gPageContainers(3) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(3), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Merge Audio", "Combine multiple audio tracks into MP3, OGG, WAV, FLAC, and more.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
@@ -1094,13 +1226,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_MA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a folder or drop audio files.")
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_MA, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(2), #True)
+  HideGadget(gPageContainers(3), #True)
   
   ; ============================================
-  ; PAGE 3: EXTRACT AUDIO
+  ; PAGE 4: EXTRACT AUDIO
   ; ============================================
-  gPageContainers(3) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(3), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(4), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Extract Audio", "Extract the audio track from any video file.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1138,13 +1270,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_AUDIO, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a video file to extract audio.")
   SetGadgetColor(#TXT_STATUS_AUDIO, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_AUDIO, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(3), #True)
+  HideGadget(gPageContainers(4), #True)
   
   ; ============================================
-  ; PAGE 4: AUDIO CONVERT
+  ; PAGE 5: AUDIO CONVERT
   ; ============================================
-  gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(4), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(5) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(5), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Audio Convert", "Convert audio formats, adjust bitrate/sample rate, and edit ID3 tags.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1234,13 +1366,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_AC, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an audio file.")
   SetGadgetColor(#TXT_STATUS_AC, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_AC, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(4), #True)
+  HideGadget(gPageContainers(5), #True)
   
   ; ============================================
-  ; PAGE 5: IMAGE CONVERT
+  ; PAGE 6: IMAGE CONVERT
   ; ============================================
-  gPageContainers(5) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(5), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Convert", "Convert HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1284,13 +1416,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMG, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select input and click Convert.")
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMG, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(5), #True)
+  HideGadget(gPageContainers(6), #True)
   
   ; ============================================
-  ; PAGE 6: IMAGE SIZE
+  ; PAGE 7: IMAGE SIZE
   ; ============================================
-  gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(7) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(7), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Size", "Resize single or multiple images by percentage or exact dimensions.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1360,13 +1492,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMGSZ, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an image file.")
   SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMGSZ, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(6), #True)
+  HideGadget(gPageContainers(7), #True)
   
   ; ============================================
-  ; PAGE 7: METADATA REMOVER
+  ; PAGE 8: METADATA REMOVER
   ; ============================================
-  gPageContainers(7) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(7), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(8) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(8), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Metadata Remover", "Remove EXIF, GPS, XMP, and IPTC metadata from images using ExifTool.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1401,7 +1533,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMGMETA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an image and click Remove Metadata.")
   SetGadgetColor(#TXT_STATUS_IMGMETA, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMGMETA, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(7), #True)
+  HideGadget(gPageContainers(8), #True)
   
   ; =====================================================================
   ; EVENT LOOP
@@ -1432,16 +1564,21 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
                             LoadInputFile(droppedItem)
                         EndIf
                         
-                    Case 2 ; Merge Audio
+                    Case 2 ; Video Convert
+                        If FileSize(droppedItem) >= 0
+                            LoadVideoConvertFile(droppedItem)
+                        EndIf
+                        
+                    Case 3 ; Merge Audio
                         HandleMergeAudioDrop(dropFiles)
                         
-                    Case 3 ; Extract Audio
+                    Case 4 ; Extract Audio
                         If FileSize(droppedItem) >= 0
                             SaveTabLastDir("extract_audio", droppedItem)
                             LoadAudioInputFile(droppedItem)
                         EndIf
                         
-                   Case 4 ; Audio Convert
+                   Case 5 ; Audio Convert
                       If FileSize(droppedItem) >= 0
                           gACInputPath = droppedItem
                           SetGadgetText(#STR_AC_INPUT, droppedItem)
@@ -1463,13 +1600,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
                           SetGadgetText(#TXT_STATUS_AC, "Ready. Adjust settings and click Convert.")
                       EndIf
                         
-                    Case 5 ; Image Convert
+                    Case 6 ; Image Convert
                         HandleImageDrop(dropFiles)
                         
-                    Case 6 ; Image Size
+                    Case 7 ; Image Size
                         HandleImgSzDrop(dropFiles)
                         
-                    Case 7 ; Metadata Remover
+                    Case 8 ; Metadata Remover
                         HandleImgMetaDrop(dropFiles)
                 EndSelect
             EndIf
@@ -1552,6 +1689,15 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #BTN_OPEN_FOLDER_REDUCE : OpenFolder(gLastSavePathReduce)
           Case #BTN_PLAY_VIDEO
             If gLastSavePathReduce <> "" : RunProgram(gLastSavePathReduce, "", "") : EndIf
+          
+          ; --- Video Convert ---
+          Case #BTN_BROWSE_VC : If evT = #PB_EventType_LeftClick : BrowseVideoConvertInput() : EndIf
+          Case #COMBO_VC_FORMAT : UpdateVCOptionsState()
+          Case #COMBO_VC_QUALITY : UpdateVCOptionsState()
+          Case #BTN_VC_CONVERT : If evT = #PB_EventType_LeftClick : DoVideoConvert() : EndIf
+          Case #BTN_OPEN_FOLDER_VC : OpenFolder(gVCLastSavePath)
+          Case #BTN_PLAY_VC
+            If gVCLastSavePath <> "" : RunProgram(gVCLastSavePath, "", "") : EndIf
           
           ; --- Extract Audio ---
           Case #BTN_BROWSE_AUDIO
