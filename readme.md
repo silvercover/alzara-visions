@@ -9,6 +9,7 @@
 - **Merge Audio** -- Merge multiple audio files sequentially into MP3, M4A, WAV, FLAC, or OGG with custom ordering and sorting.
 - **Extract Audio** -- Extract audio from video files in various formats: MP3, AAC/M4A, WAV, FLAC, OGG, OPUS, or direct copy without re-encoding.
 - **Audio Convert** -- Convert audio files between popular formats (MP3, M4A, WAV, FLAC, OGG). Edit ID3 metadata tags (Title, Artist, Genre, etc.) and customize bitrate, sample rate, and audio channels.
+- **Audio to Text** -- Offline speech-to-text transcription for audio and video files powered by `transcribe.cpp` and Whisper GGUF models (defaulting to Persian Whisper Large v3 Turbo), with direct text preview, copy, TXT/SRT subtitle export, and Vulkan GPU / CPU support.
 - **Image Convert** -- Convert images between formats. Supports HEIC, HEIF, PNG, WEBP, BMP, and TIFF as input, with JPG, PNG, and WEBP as output. Single file and batch (folder) modes available.
 - **Image Size** -- Resize images by percentage or manual dimensions with aspect ratio lock. Supports multiple scaling algorithms: Fast Bilinear, Bilinear, Bicubic, and Lanczos.
 - **Metadata Remover** -- Inspect and strip EXIF, GPS, XMP, and IPTC metadata from single or multiple images using ExifTool, with options to preserve ICC color profiles and orientation.
@@ -91,6 +92,7 @@ This software is provided "AS IS", without warranty of any kind, express or impl
 - **ادغام صدا (Merge Audio)** -- ادغام متوالی چندین فایل صوتی با فرمت‌های MP3، M4A، WAV، FLAC یا OGG با امکان مرتب‌سازی و تغییر ترتیب.
 - **استخراج صدا** -- استخراج صدا از فایل‌های ویدیویی در فرمت‌های مختلف: MP3، AAC/M4A، WAV، FLAC، OGG، OPUS یا کپی مستقیم بدون تبدیل مجدد.
 - **تبدیل صدا (Audio Convert)** -- تبدیل فایل‌های صوتی بین فرمت‌های رایج (MP3, M4A, WAV, FLAC, OGG). ویرایش برچسب‌های متادیتا (عنوان، هنرمند، ژانر و غیره) و تنظیم سفارشی بیت‌ریت، سمپل‌ریت و کانال‌های صوتی.
+- **تبدیل صدا به متن (Audio to Text)** -- تبدیل آفلاین فایل‌های صوتی و ویدیویی به متن و زیرنویس SRT با استفاده از `transcribe.cpp` و مدل‌های Whisper GGUF (پیش‌فرض مدل فارسی Whisper Large v3 Turbo)، با نمایش مستقیم متن، کپی، ذخیره TXT/SRT و پشتیبانی از GPU (Vulkan) و CPU.
 - **تبدیل تصویر** -- تبدیل تصاویر بین فرمت‌های مختلف. پشتیبانی از HEIC، HEIF، PNG، WEBP، BMP و TIFF به عنوان ورودی و JPG، PNG و WEBP به عنوان خروجی. حالت تکی و دسته‌ای (پوشه) موجود است.
 - **تغییر اندازه تصویر** -- تغییر اندازه تصاویر بر اساس درصد یا ابعاد دستی با قفل نسبت تصویر. پشتیبانی از الگوریتم‌های مختلف: Fast Bilinear، Bilinear، Bicubic و Lanczos.
 - **حذف متادیتای تصویر (Metadata Remover)** -- مشاهده پیش‌نمایش و حذف متادیتاهای EXIF، GPS، XMP و IPTC از یک یا چند تصویر با استفاده از ExifTool، همراه با گزینه‌های حفظ پروفایل رنگ (ICC) و جهت تصویر.

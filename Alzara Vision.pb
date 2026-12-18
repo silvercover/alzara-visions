@@ -1,6 +1,6 @@
 ﻿; ======================================================================
 ; Project : Alzara Vision
-; Version : 1.9.0
+; Version : 2.0.0
 ; Author  : Hamed Takmil (aka silvercover)
 ; Language: PureBasic 5.x / 6.x (Windows)
 ; Backend : ffmpeg.exe (place next to this executable)
@@ -9,9 +9,10 @@
 EnableExplicit
 UsePNGImageDecoder()
 UseJPEGImageDecoder()
+UseZipPacker()
 
 #WIN_MAIN = 0
-#APP_VERSION = "1.9.0"
+#APP_VERSION = "2.0.0"
 #APP_NAME    = "Alzara Vision"
 #APP_TITLE   = #APP_NAME + " " + #APP_VERSION
 #APP_AUTHOR  = "Hamed Takmil (aka silvercover)"
@@ -222,6 +223,25 @@ Enumeration Gadgets
   #BTN_OPEN_FOLDER_CUT
   #PROG_CUT
   #TXT_STATUS_CUT
+  ; --- Audio to Text (Transcribe) Tab ---
+  #STR_TR_INPUT
+  #BTN_BROWSE_TR
+  #TXT_TR_INFO
+  #STR_TR_MODEL
+  #BTN_BROWSE_TR_MODEL
+  #COMBO_TR_LANG
+  #COMBO_TR_DEVICE
+  #EDIT_TR_OUTPUT
+  #CHK_TR_SEGMENTED
+  #BTN_TR_COPY
+  #BTN_TR_SAVE_AS
+  #BTN_TR_START
+  #BTN_CANCEL_TR
+  #BTN_OPEN_FOLDER_TR
+  #PROG_TR
+  #TXT_STATUS_TR
+  #TXT_TR_SYSUSAGE
+  #TXT_TR_STATS
   
 EndEnumeration
 
@@ -255,6 +275,8 @@ Enumeration Images
   #IMG_NAV_7_ACT
   #IMG_NAV_8
   #IMG_NAV_8_ACT
+  #IMG_NAV_9
+  #IMG_NAV_9_ACT
 EndEnumeration
 
 Global gLastSavePathReduce.s = ""
@@ -465,6 +487,10 @@ Procedure ShowAbout()
   msg + "Version: " + exifVer + #CRLF$
   msg + "Created by Phil Harvey. Licensed under Perl Artistic / GPL." + #CRLF$
   msg + "https://exiftool.org" + #CRLF$ + #CRLF$
+  msg + "[transcribe.cpp & Whisper Persian GGUF]" + #CRLF$
+  msg + "Used for offline audio/video to text transcription (Vulkan / CPU)." + #CRLF$
+  msg + "https://github.com/handy-computer/transcribe.cpp" + #CRLF$
+  msg + "https://huggingface.co/givia/whisper-large-v3-turbo-persian-gguf" + #CRLF$ + #CRLF$
   msg + "Special thanks to the FFmpeg team, Phil Harvey, and all" + #CRLF$
   msg + "open-source contributors for making these tools freely available."
   MessageRequester("About " + #APP_NAME, msg)
@@ -901,10 +927,11 @@ XIncludeFile "ImageSize.pb"
 XIncludeFile "ImageMetadata.pb"
 XIncludeFile "AudioConvert.pb"
 XIncludeFile "MergeAudio.pb"
+XIncludeFile "TranscribeAudio.pb"
 
 Procedure SyncFluentButtons()
   Protected i, g, en
-  Protected Dim btns(39)
+  Protected Dim btns(44)
   btns(0) = #BTN_MERGE
   btns(1) = #BTN_REDUCE
   btns(2) = #BTN_MA_MERGE
@@ -945,7 +972,12 @@ Procedure SyncFluentButtons()
   btns(37) = #BTN_CUT_SET_END
   btns(38) = #BTN_CUT_ADD_REMOVE
   btns(39) = #BTN_CUT_CLEAR_CUTS
-  For i = 0 To 39
+  btns(40) = #BTN_BROWSE_TR
+  btns(41) = #BTN_BROWSE_TR_MODEL
+  btns(42) = #BTN_TR_START
+  btns(43) = #BTN_TR_COPY
+  btns(44) = #BTN_TR_SAVE_AS
+  For i = 0 To 44
     g = btns(i)
     If IsGadget(g) And FindMapElement(gFluentBtns(), Str(g))
       en = Bool(IsWindowEnabled_(GadgetID(g)) = 0)
@@ -1004,6 +1036,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   CatchImage(#IMG_NAV_6, ?Nav6) : CatchImage(#IMG_NAV_6_ACT, ?Nav6Act)
   CatchImage(#IMG_NAV_7, ?Nav7) : CatchImage(#IMG_NAV_7_ACT, ?Nav7Act)
   CatchImage(#IMG_NAV_8, ?Nav8) : CatchImage(#IMG_NAV_8_ACT, ?Nav8Act)
+  CatchImage(#IMG_NAV_9, ?Nav9) : CatchImage(#IMG_NAV_9_ACT, ?Nav9Act)
   InitFluentTheme()
   SetWindowColor(#WIN_MAIN, gColCanvas)
   
@@ -1486,10 +1519,75 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   HideGadget(gPageContainers(6), #True)
   
   ; ============================================
-  ; PAGE 7: IMAGE CONVERT
+  ; PAGE 7: AUDIO TO TEXT (TRANSCRIBE)
   ; ============================================
   gPageContainers(7) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(7), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Audio to Text", "Transcribe Persian or multilingual audio/video offline (Whisper GGUF / Shenava ONNX).")
+  
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+    CreateFluentInput(#STR_TR_INPUT, 12, 8, 508, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_TR, 528, 8, 80, 24, "Browse...", 1, gColSurface)
+    CreateFluentInfoBar(#TXT_TR_INFO, 12, 35, 596, 22, "Drop an audio or video file here, or click Browse...", gColSurface)
+  CloseGadgetList()
+  
+  tmpCard = CreateCard(#PAD, 138, #CONTENT_W, 80)
+    tmpLbl = TextGadget(#PB_Any, 12, 13, 52, 18, "Model:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentInput(#STR_TR_MODEL, 68, 10, 452, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_TR_MODEL, 528, 10, 80, 24, "Browse...", 1, gColSurface)
+    
+    tmpLbl = TextGadget(#PB_Any, 12, 47, 70, 18, "Language:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentCombo(#COMBO_TR_LANG, 86, 44, 175, 24)
+    AddGadgetItem(#COMBO_TR_LANG, -1, "Persian (fa)")
+    AddGadgetItem(#COMBO_TR_LANG, -1, "Auto Detect")
+    AddGadgetItem(#COMBO_TR_LANG, -1, "English (en)")
+    SetGadgetState(#COMBO_TR_LANG, 0)
+    
+    tmpLbl = TextGadget(#PB_Any, 282, 47, 68, 18, "Hardware:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentCombo(#COMBO_TR_DEVICE, 354, 44, 254, 24)
+    AddGadgetItem(#COMBO_TR_DEVICE, -1, "Auto (Vulkan GPU / CPU)")
+    AddGadgetItem(#COMBO_TR_DEVICE, -1, "GPU (Vulkan)")
+    AddGadgetItem(#COMBO_TR_DEVICE, -1, "CPU")
+    SetGadgetState(#COMBO_TR_DEVICE, 0)
+  CloseGadgetList()
+  
+  tmpCard = CreateCard(#PAD, 226, #CONTENT_W, 278)
+    tmpLbl = TextGadget(#PB_Any, 12, 11, 140, 18, "Transcript Output:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentCheckBox(#CHK_TR_SEGMENTED, 286, 8, 112, 22, "Segmented", gColSurface, #True)
+    CreateFluentButton(#BTN_TR_COPY, 406, 6, 96, 26, "Copy Text", 1, gColSurface)
+    SetFluentButtonDisabled(#BTN_TR_COPY, #True)
+    CreateFluentButton(#BTN_TR_SAVE_AS, 510, 6, 98, 26, "Save As...", 1, gColSurface)
+    SetFluentButtonDisabled(#BTN_TR_SAVE_AS, #True)
+    
+    EditorGadget(#EDIT_TR_OUTPUT, 12, 38, 596, 208, #PB_Editor_WordWrap)
+    SetGadgetFont(#EDIT_TR_OUTPUT, FontID(gFontRTL))
+    SetGadgetColor(#EDIT_TR_OUTPUT, #PB_Gadget_BackColor, gColSurfaceSub)
+    SetGadgetColor(#EDIT_TR_OUTPUT, #PB_Gadget_FrontColor, gColText)
+    TextGadget(#TXT_TR_STATS, 260, 250, 348, 18, "", #PB_Text_Right)
+    SetGadgetColor(#TXT_TR_STATS, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_TR_STATS, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_TR_STATS, FontID(gFontBodySm))
+  CloseGadgetList()
+  
+  CreateFluentButton(#BTN_TR_START, #PAD, #BTN_Y, 150, #BH, "Transcribe", 0)
+  SetFluentButtonDisabled(#BTN_TR_START, #True)
+  ButtonGadget(#BTN_CANCEL_TR, #PAD + 158, #BTN_Y, 90, #BH, "Cancel")
+  HideGadget(#BTN_CANCEL_TR, #True)
+  ButtonGadget(#BTN_OPEN_FOLDER_TR, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
+  HideGadget(#BTN_OPEN_FOLDER_TR, #True)
+  CreateFluentProgress(#PROG_TR, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
+  TextGadget(#TXT_STATUS_TR, #PAD, #STAT_Y, 420, 18, "Ready. Select an audio or video file.")
+  SetGadgetColor(#TXT_STATUS_TR, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_TR, FontID(gFontBodySm))
+  TextGadget(#TXT_TR_SYSUSAGE, #PAD + 425, #STAT_Y, 195, 18, "", #PB_Text_Right)
+  SetGadgetColor(#TXT_TR_SYSUSAGE, #PB_Gadget_BackColor, gColCanvas) : SetGadgetColor(#TXT_TR_SYSUSAGE, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_TR_SYSUSAGE, FontID(gFontBodySm))
+  HideGadget(#TXT_TR_SYSUSAGE, #True)
+  InitTranscribeDefaults()
+  CloseGadgetList()
+  HideGadget(gPageContainers(7), #True)
+  
+  ; ============================================
+  ; PAGE 8: IMAGE CONVERT
+  ; ============================================
+  gPageContainers(8) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(8), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Convert", "Convert JPG, HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1533,13 +1631,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMG, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select input and click Convert.")
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMG, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(7), #True)
+  HideGadget(gPageContainers(8), #True)
   
   ; ============================================
-  ; PAGE 8: IMAGE SIZE
+  ; PAGE 9: IMAGE SIZE
   ; ============================================
-  gPageContainers(8) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(8), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(9) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(9), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Size", "Resize single or multiple images by percentage or exact dimensions.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1609,13 +1707,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMGSZ, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an image file.")
   SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMGSZ, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(8), #True)
+  HideGadget(gPageContainers(9), #True)
   
   ; ============================================
-  ; PAGE 9: METADATA REMOVER
+  ; PAGE 10: METADATA REMOVER
   ; ============================================
-  gPageContainers(9) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(9), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(10) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(10), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Metadata Remover", "Remove EXIF, GPS, XMP, and IPTC metadata from images using ExifTool.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1650,7 +1748,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMGMETA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an image and click Remove Metadata.")
   SetGadgetColor(#TXT_STATUS_IMGMETA, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMGMETA, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(9), #True)
+  HideGadget(gPageContainers(10), #True)
   
   ; =====================================================================
   ; EVENT LOOP
@@ -1663,6 +1761,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
     Select ev
       Case #PB_Event_CloseWindow
         StopCutPreviewWorker()
+        CleanupTranscribe()
         WriteLog("=== " + #APP_NAME + " Closed ===")
         If gShlwapi : CloseLibrary(gShlwapi) : EndIf
         End
@@ -1723,13 +1822,19 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
                           SetGadgetText(#TXT_STATUS_AC, "Ready. Adjust settings and click Convert.")
                       EndIf
                         
-                    Case 7 ; Image Convert
+                    Case 7 ; Audio to Text
+                        If FileSize(droppedItem) >= 0
+                            SaveTabLastDir("transcribe", droppedItem)
+                            LoadTranscribeFile(droppedItem)
+                        EndIf
+                        
+                    Case 8 ; Image Convert
                         HandleImageDrop(dropFiles)
                         
-                    Case 8 ; Image Size
+                    Case 9 ; Image Size
                         HandleImgSzDrop(dropFiles)
                         
-                    Case 9 ; Metadata Remover
+                    Case 10 ; Metadata Remover
                         HandleImgMetaDrop(dropFiles)
                 EndSelect
             EndIf
@@ -1861,6 +1966,17 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #TRACK_AC_VOLUME : UpdateACVolumeLabel()
           Case #BTN_AC_CONVERT : If evT = #PB_EventType_LeftClick : DoAudioConvert() : EndIf
           Case #BTN_OPEN_FOLDER_AC : OpenFolder(gACLastSavePath)
+          
+          ; --- Audio to Text (Transcribe) ---
+          Case #BTN_BROWSE_TR : If evT = #PB_EventType_LeftClick : BrowseTranscribeInput() : EndIf
+          Case #BTN_BROWSE_TR_MODEL : If evT = #PB_EventType_LeftClick : BrowseTranscribeModel() : EndIf
+          Case #COMBO_TR_LANG : OnTranscribeLangChange()
+          Case #CHK_TR_SEGMENTED : If evT = #PB_EventType_LeftClick : RefreshTranscribeOutputDisplay() : EndIf
+          Case #EDIT_TR_OUTPUT : If evT = #PB_EventType_Change : UpdateTranscribeTextStats() : EndIf
+          Case #BTN_TR_START : If evT = #PB_EventType_LeftClick : DoTranscribeAudio() : EndIf
+          Case #BTN_TR_COPY : If evT = #PB_EventType_LeftClick : CopyTranscribeText() : EndIf
+          Case #BTN_TR_SAVE_AS : If evT = #PB_EventType_LeftClick : SaveTranscribeAs() : EndIf
+          Case #BTN_OPEN_FOLDER_TR : OpenFolder(gTRLastSavePath)
             
           ; --- Image Convert ---
           Case #COMBO_IMG_MODE : OnImgModeChange()
@@ -1938,9 +2054,12 @@ DataSection
   Nav7Act: : IncludeBinary "icons\nav_metadata_act.png"
   Nav8:    : IncludeBinary "icons\nav_cut.png"
   Nav8Act: : IncludeBinary "icons\nav_cut_act.png"
+  Nav9:    : IncludeBinary "icons\nav_transcribe.png"
+  Nav9Act: : IncludeBinary "icons\nav_transcribe_act.png"
   FontInterReg:  : IncludeBinary "fonts\Inter-Regular.ttf"  : FontInterRegEnd:
   FontInterSemi: : IncludeBinary "fonts\Inter-SemiBold.ttf" : FontInterSemiEnd:
   FontInterBold: : IncludeBinary "fonts\Inter-Bold.ttf"     : FontInterBoldEnd:
+  FontVazirReg:  : IncludeBinary "fonts\Vazirmatn-Regular.ttf" : FontVazirRegEnd:
 EndDataSection
 
 
@@ -1953,9 +2072,10 @@ EndDataSection
 ; CursorPosition = 1087
 ; FirstLine = 1084
 ; Folding = ----
+; EnableThread
 ; EnableXP
 ; DPIAware
 ; UseIcon = icon.ico
 ; Executable = Alzara Visions.exe
 ; IncludeVersionInfo
-; VersionField0 = 1.9
+; VersionField0 = 2.0

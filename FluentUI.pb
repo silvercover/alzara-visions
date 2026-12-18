@@ -49,6 +49,7 @@ EndProcedure
 Global gInterRegHandle  = 0
 Global gInterSemiHandle = 0
 Global gInterBoldHandle = 0
+Global gVazirRegHandle  = 0
 Global gFontTitleLg = 0
 Global gFontTitleSm = 0
 Global gFontSection = 0
@@ -56,6 +57,8 @@ Global gFontBody    = 0
 Global gFontBodySm  = 0
 Global gFontLabel   = 0
 Global gFontMono    = 0
+Global gFontRTL     = 0
+Global gFontLTR     = 0
 
 ; --- Navigation State ---
 Global gActiveTab   = 0
@@ -72,8 +75,8 @@ Structure SidebarItem
   h.i
 EndStructure
 
-Global Dim gSideItems.SidebarItem(9)
-Global Dim gPageContainers.i(9)
+Global Dim gSideItems.SidebarItem(10)
+Global Dim gPageContainers.i(10)
 
 ; --- Fluent Button Registry ---
 Structure FluentBtnInfo
@@ -149,10 +152,11 @@ EndStructure
 Global NewMap gFluentInfoBars.FluentInfoBarInfo()
 
 Procedure InitFluentTheme()
-  Protected n1.l = 0, n2.l = 0, n3.l = 0
+  Protected n1.l = 0, n2.l = 0, n3.l = 0, n4.l = 0
   gInterRegHandle  = AddFontMemResourceEx_(?FontInterReg,  ?FontInterRegEnd  - ?FontInterReg,  0, @n1)
   gInterSemiHandle = AddFontMemResourceEx_(?FontInterSemi, ?FontInterSemiEnd - ?FontInterSemi, 0, @n2)
   gInterBoldHandle = AddFontMemResourceEx_(?FontInterBold, ?FontInterBoldEnd - ?FontInterBold, 0, @n3)
+  gVazirRegHandle  = AddFontMemResourceEx_(?FontVazirReg,  ?FontVazirRegEnd  - ?FontVazirReg,  0, @n4)
   
   gFontTitleLg = LoadFont(#PB_Any, "Inter", 13, #PB_Font_Bold)
   gFontTitleSm = LoadFont(#PB_Any, "Inter", 10, #PB_Font_Bold)
@@ -161,6 +165,8 @@ Procedure InitFluentTheme()
   gFontBodySm  = LoadFont(#PB_Any, "Inter", 8)
   gFontLabel   = LoadFont(#PB_Any, "Inter", 9, #PB_Font_Bold)
   gFontMono    = LoadFont(#PB_Any, "Consolas", 9)
+  gFontRTL     = LoadFont(#PB_Any, "Vazirmatn", 10)
+  gFontLTR     = LoadFont(#PB_Any, "Segoe UI", 10)
   
   gSideItems(0)\label = "Merge Video"      : gSideItems(0)\section = "VIDEO" : gSideItems(0)\iconId = #IMG_NAV_0 : gSideItems(0)\iconActId = #IMG_NAV_0_ACT : gSideItems(0)\y = 34  : gSideItems(0)\h = 34
   gSideItems(1)\label = "Video Size"       : gSideItems(1)\section = ""      : gSideItems(1)\iconId = #IMG_NAV_1 : gSideItems(1)\iconActId = #IMG_NAV_1_ACT : gSideItems(1)\y = 70  : gSideItems(1)\h = 34
@@ -169,9 +175,10 @@ Procedure InitFluentTheme()
   gSideItems(4)\label = "Merge Audio"      : gSideItems(4)\section = "AUDIO" : gSideItems(4)\iconId = #IMG_NAV_2 : gSideItems(4)\iconActId = #IMG_NAV_2_ACT : gSideItems(4)\y = 212 : gSideItems(4)\h = 34
   gSideItems(5)\label = "Extract Audio"    : gSideItems(5)\section = ""      : gSideItems(5)\iconId = #IMG_NAV_3 : gSideItems(5)\iconActId = #IMG_NAV_3_ACT : gSideItems(5)\y = 248 : gSideItems(5)\h = 34
   gSideItems(6)\label = "Audio Convert"    : gSideItems(6)\section = ""      : gSideItems(6)\iconId = #IMG_NAV_4 : gSideItems(6)\iconActId = #IMG_NAV_4_ACT : gSideItems(6)\y = 284 : gSideItems(6)\h = 34
-  gSideItems(7)\label = "Image Convert"    : gSideItems(7)\section = "IMAGE" : gSideItems(7)\iconId = #IMG_NAV_5 : gSideItems(7)\iconActId = #IMG_NAV_5_ACT : gSideItems(7)\y = 354 : gSideItems(7)\h = 34
-  gSideItems(8)\label = "Image Size"       : gSideItems(8)\section = ""      : gSideItems(8)\iconId = #IMG_NAV_6 : gSideItems(8)\iconActId = #IMG_NAV_6_ACT : gSideItems(8)\y = 390 : gSideItems(8)\h = 34
-  gSideItems(9)\label = "Metadata Remover" : gSideItems(9)\section = ""      : gSideItems(9)\iconId = #IMG_NAV_7 : gSideItems(9)\iconActId = #IMG_NAV_7_ACT : gSideItems(9)\y = 426 : gSideItems(9)\h = 34
+  gSideItems(7)\label = "Audio to Text"    : gSideItems(7)\section = ""      : gSideItems(7)\iconId = #IMG_NAV_9 : gSideItems(7)\iconActId = #IMG_NAV_9_ACT : gSideItems(7)\y = 320 : gSideItems(7)\h = 34
+  gSideItems(8)\label = "Image Convert"    : gSideItems(8)\section = "IMAGE" : gSideItems(8)\iconId = #IMG_NAV_5 : gSideItems(8)\iconActId = #IMG_NAV_5_ACT : gSideItems(8)\y = 390 : gSideItems(8)\h = 34
+  gSideItems(9)\label = "Image Size"       : gSideItems(9)\section = ""      : gSideItems(9)\iconId = #IMG_NAV_6 : gSideItems(9)\iconActId = #IMG_NAV_6_ACT : gSideItems(9)\y = 426 : gSideItems(9)\h = 34
+  gSideItems(10)\label = "Metadata Remover" : gSideItems(10)\section = ""    : gSideItems(10)\iconId = #IMG_NAV_7 : gSideItems(10)\iconActId = #IMG_NAV_7_ACT : gSideItems(10)\y = 462 : gSideItems(10)\h = 34
 EndProcedure
 
 ; =====================================================================
@@ -341,7 +348,7 @@ Procedure DrawFluentSidebar()
     AddPathBox(w - 1, 0, 1, h)
     FillPath()
     
-    For i = 0 To 9
+    For i = 0 To 10
       If i = gActiveTab
         AddRoundRectPath(12, gSideItems(i)\y, w - 24, gSideItems(i)\h, 6)
         VectorSourceColor(VCol(gColSurfaceAct))
@@ -371,9 +378,9 @@ Procedure DrawFluentSidebar()
     DrawingFont(FontID(gFontSection))
     DrawText(20, 14, "VIDEO", gColTextMuted)
     DrawText(20, 192, "AUDIO", gColTextMuted)
-    DrawText(20, 334, "IMAGE", gColTextMuted)
+    DrawText(20, 370, "IMAGE", gColTextMuted)
     
-    For i = 0 To 9
+    For i = 0 To 10
       If i = gActiveTab
         txtCol = gColPrimary
         DrawingFont(FontID(gFontLabel))
@@ -397,7 +404,7 @@ Procedure DrawFluentSidebar()
 EndProcedure
 
 Procedure SwitchTab(newTab)
-  If newTab < 0 Or newTab > 9 : ProcedureReturn : EndIf
+  If newTab < 0 Or newTab > 10 : ProcedureReturn : EndIf
   If newTab = gActiveTab : ProcedureReturn : EndIf
   If IsGadget(gPageContainers(gActiveTab))
     HideGadget(gPageContainers(gActiveTab), #True)
@@ -415,7 +422,7 @@ Procedure HandleSidebarEvent(evType)
   Protected i, hit = -1
   
   If mx >= 12 And mx <= 188
-    For i = 0 To 9
+    For i = 0 To 10
       If my >= gSideItems(i)\y And my <= gSideItems(i)\y + gSideItems(i)\h
         hit = i : Break
       EndIf
