@@ -1,6 +1,6 @@
 ﻿; ======================================================================
 ; Project : Alzara Vision
-; Version : 1.8.0
+; Version : 1.9.0
 ; Author  : Hamed Takmil (aka silvercover)
 ; Language: PureBasic 5.x / 6.x (Windows)
 ; Backend : ffmpeg.exe (place next to this executable)
@@ -11,7 +11,7 @@ UsePNGImageDecoder()
 UseJPEGImageDecoder()
 
 #WIN_MAIN = 0
-#APP_VERSION = "1.8.0"
+#APP_VERSION = "1.9.0"
 #APP_NAME    = "Alzara Vision"
 #APP_TITLE   = #APP_NAME + " " + #APP_VERSION
 #APP_AUTHOR  = "Hamed Takmil (aka silvercover)"
@@ -194,6 +194,34 @@ Enumeration Gadgets
   #BTN_OPEN_FOLDER_VC
   #PROG_VC
   #TXT_STATUS_VC
+  ; --- Cut Video Tab ---
+  #STR_CUT_INPUT
+  #BTN_BROWSE_CUT
+  #TXT_CUT_INFO
+  #CANVAS_CUT_PREVIEW
+  #TXT_CUT_TIME
+  #BTN_CUT_STEP_M5
+  #BTN_CUT_STEP_M1
+  #BTN_CUT_STEP_P1
+  #BTN_CUT_STEP_P5
+  #BTN_CUT_SET_START
+  #BTN_CUT_SET_END
+  #TXT_CUT_SEL
+  #BTN_CUT_ADD_REMOVE
+  #BTN_CUT_CLEAR_CUTS
+  #TXT_CUT_SUMMARY
+  #CANVAS_CUT_TIMELINE
+  #COMBO_CUT_MODE
+  #TXT_CUT_SEG_INFO
+  #CHK_CUT_FAST
+  #TXT_CUT_MODE_HINT
+  #CHK_CUSTOM_SAVE_CUT
+  #BTN_CUT_START
+  #BTN_CANCEL_CUT
+  #BTN_PLAY_CUT
+  #BTN_OPEN_FOLDER_CUT
+  #PROG_CUT
+  #TXT_STATUS_CUT
   
 EndEnumeration
 
@@ -203,6 +231,7 @@ Enumeration Menus
 EndEnumeration
 
 #TIMER_MV_PROBE = 1
+#TIMER_CUT_PREVIEW = 2
 
 Enumeration Images
   #IMG_TAB_VIDEO
@@ -224,6 +253,8 @@ Enumeration Images
   #IMG_NAV_6_ACT
   #IMG_NAV_7
   #IMG_NAV_7_ACT
+  #IMG_NAV_8
+  #IMG_NAV_8_ACT
 EndEnumeration
 
 Global gLastSavePathReduce.s = ""
@@ -864,6 +895,7 @@ EndProcedure
 XIncludeFile "FluentUI.pb"
 XIncludeFile "MergeVideo.pb"
 XIncludeFile "VideoConvert.pb"
+XIncludeFile "CutVideo.pb"
 XIncludeFile "ImageConvert.pb"
 XIncludeFile "ImageSize.pb"
 XIncludeFile "ImageMetadata.pb"
@@ -872,7 +904,7 @@ XIncludeFile "MergeAudio.pb"
 
 Procedure SyncFluentButtons()
   Protected i, g, en
-  Protected Dim btns(29)
+  Protected Dim btns(39)
   btns(0) = #BTN_MERGE
   btns(1) = #BTN_REDUCE
   btns(2) = #BTN_MA_MERGE
@@ -903,7 +935,17 @@ Procedure SyncFluentButtons()
   btns(27) = #BTN_PLAY_AUDIO
   btns(28) = #BTN_VC_CONVERT
   btns(29) = #BTN_BROWSE_VC
-  For i = 0 To 29
+  btns(30) = #BTN_CUT_START
+  btns(31) = #BTN_BROWSE_CUT
+  btns(32) = #BTN_CUT_STEP_M5
+  btns(33) = #BTN_CUT_STEP_M1
+  btns(34) = #BTN_CUT_STEP_P1
+  btns(35) = #BTN_CUT_STEP_P5
+  btns(36) = #BTN_CUT_SET_START
+  btns(37) = #BTN_CUT_SET_END
+  btns(38) = #BTN_CUT_ADD_REMOVE
+  btns(39) = #BTN_CUT_CLEAR_CUTS
+  For i = 0 To 39
     g = btns(i)
     If IsGadget(g) And FindMapElement(gFluentBtns(), Str(g))
       en = Bool(IsWindowEnabled_(GadgetID(g)) = 0)
@@ -961,6 +1003,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   CatchImage(#IMG_NAV_5, ?Nav5) : CatchImage(#IMG_NAV_5_ACT, ?Nav5Act)
   CatchImage(#IMG_NAV_6, ?Nav6) : CatchImage(#IMG_NAV_6_ACT, ?Nav6Act)
   CatchImage(#IMG_NAV_7, ?Nav7) : CatchImage(#IMG_NAV_7_ACT, ?Nav7Act)
+  CatchImage(#IMG_NAV_8, ?Nav8) : CatchImage(#IMG_NAV_8_ACT, ?Nav8Act)
   InitFluentTheme()
   SetWindowColor(#WIN_MAIN, gColCanvas)
   
@@ -1167,10 +1210,83 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   HideGadget(gPageContainers(2), #True)
   
   ; ============================================
-  ; PAGE 3: MERGE AUDIO
+  ; PAGE 3: CUT VIDEO
   ; ============================================
   gPageContainers(3) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(3), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Cut Video", "Trim a video range or remove multiple unwanted segments with frame preview.")
+  
+  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 60)
+    tmpLbl = TextGadget(#PB_Any, 12, 10, 85, 18, "Input Video:")
+    SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
+    CreateFluentInput(#STR_CUT_INPUT, 100, 7, 420, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
+    CreateFluentButton(#BTN_BROWSE_CUT, 528, 7, 80, 24, "Browse...", 1, gColSurface)
+    CreateFluentInfoBar(#TXT_CUT_INFO, 12, 33, 596, 20, "", gColSurface)
+  CloseGadgetList()
+  
+  tmpCard = CreateCard(#PAD, 130, #CONTENT_W, 258)
+    CanvasGadget(#CANVAS_CUT_PREVIEW, 12, 10, 320, 156)
+    
+    TextGadget(#TXT_CUT_TIME, 342, 10, 266, 18, "00:00:00.0  /  00:00:00.0", #PB_Text_Center)
+    SetGadgetColor(#TXT_CUT_TIME, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_CUT_TIME, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(#TXT_CUT_TIME, FontID(gFontMono))
+    
+    CreateFluentButton(#BTN_CUT_STEP_M5, 342, 32, 62, 24, "-5s", 1, gColSurface)
+    CreateFluentButton(#BTN_CUT_STEP_M1, 410, 32, 62, 24, "-1s", 1, gColSurface)
+    CreateFluentButton(#BTN_CUT_STEP_P1, 478, 32, 62, 24, "+1s", 1, gColSurface)
+    CreateFluentButton(#BTN_CUT_STEP_P5, 546, 32, 62, 24, "+5s", 1, gColSurface)
+    
+    CreateFluentButton(#BTN_CUT_SET_START, 342, 64, 129, 26, "[ Set Start", 1, gColSurface)
+    CreateFluentButton(#BTN_CUT_SET_END, 479, 64, 129, 26, "Set End ]", 1, gColSurface)
+    
+    TextGadget(#TXT_CUT_SEL, 342, 95, 266, 16, "Range: 00:00:00.0 -> 00:00:00.0 (0.0s)")
+    SetGadgetColor(#TXT_CUT_SEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_CUT_SEL, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_CUT_SEL, FontID(gFontBodySm))
+    
+    CreateFluentButton(#BTN_CUT_ADD_REMOVE, 342, 116, 166, 26, "Cut Segment (Remove)", 2, gColSurface)
+    CreateFluentButton(#BTN_CUT_CLEAR_CUTS, 514, 116, 94, 26, "Clear Cuts", 1, gColSurface)
+    
+    TextGadget(#TXT_CUT_SUMMARY, 342, 148, 266, 16, "Output: 00:00:00.0  |  0 cut(s)")
+    SetGadgetColor(#TXT_CUT_SUMMARY, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_CUT_SUMMARY, #PB_Gadget_FrontColor, gColPrimary) : SetGadgetFont(#TXT_CUT_SUMMARY, FontID(gFontBodySm))
+    
+    CanvasGadget(#CANVAS_CUT_TIMELINE, 12, 172, 596, 76)
+    DrawCutPreview()
+    DrawCutTimeline()
+  CloseGadgetList()
+  
+  tmpCard = CreateCard(#PAD, 394, #CONTENT_W, 86)
+    tmpLbl = TextGadget(#PB_Any, 14, 13, 44, 18, "Mode:")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    CreateFluentCombo(#COMBO_CUT_MODE, 60, 10, 272, 24)
+    AddGadgetItem(#COMBO_CUT_MODE, -1, "Cut out marked segments (Keep rest)")
+    AddGadgetItem(#COMBO_CUT_MODE, -1, "Keep only selected range (Trim)")
+    SetGadgetState(#COMBO_CUT_MODE, 0)
+    TextGadget(#TXT_CUT_SEG_INFO, 342, 14, 266, 18, "Load a video to start cutting.")
+    SetGadgetColor(#TXT_CUT_SEG_INFO, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_CUT_SEG_INFO, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_CUT_SEG_INFO, FontID(gFontBodySm))
+    
+    CreateFluentCheckBox(#CHK_CUT_FAST, 14, 48, 326, 22, "Fast cut without quality loss (Stream Copy)", gColSurface, #True)
+    TextGadget(#TXT_CUT_MODE_HINT, 342, 50, 266, 18, "Instant, cuts at nearest keyframe")
+    SetGadgetColor(#TXT_CUT_MODE_HINT, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_CUT_MODE_HINT, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_CUT_MODE_HINT, FontID(gFontBodySm))
+  CloseGadgetList()
+  
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_CUT, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_CUT_START, #PAD, #BTN_Y, 140, #BH, "Cut Video", 0)
+  SetFluentButtonDisabled(#BTN_CUT_START, #True)
+  ButtonGadget(#BTN_CANCEL_CUT, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
+  HideGadget(#BTN_CANCEL_CUT, #True)
+  ButtonGadget(#BTN_PLAY_CUT, #PL_X, #BTN_Y, #PL_W, #BH, "Play Video")
+  HideGadget(#BTN_PLAY_CUT, #True)
+  ButtonGadget(#BTN_OPEN_FOLDER_CUT, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
+  HideGadget(#BTN_OPEN_FOLDER_CUT, #True)
+  CreateFluentProgress(#PROG_CUT, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
+  TextGadget(#TXT_STATUS_CUT, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a video file or drop one here.")
+  SetGadgetColor(#TXT_STATUS_CUT, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_CUT, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(3), #True)
+  
+  ; ============================================
+  ; PAGE 4: MERGE AUDIO
+  ; ============================================
+  gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(4), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Merge Audio", "Combine multiple audio tracks into MP3, OGG, WAV, FLAC, and more.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
@@ -1227,13 +1343,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_MA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a folder or drop audio files.")
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_MA, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(3), #True)
+  HideGadget(gPageContainers(4), #True)
   
   ; ============================================
-  ; PAGE 4: EXTRACT AUDIO
+  ; PAGE 5: EXTRACT AUDIO
   ; ============================================
-  gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(4), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(5) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(5), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Extract Audio", "Extract the audio track from any video file.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1271,13 +1387,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_AUDIO, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a video file to extract audio.")
   SetGadgetColor(#TXT_STATUS_AUDIO, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_AUDIO, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(4), #True)
+  HideGadget(gPageContainers(5), #True)
   
   ; ============================================
-  ; PAGE 5: AUDIO CONVERT
+  ; PAGE 6: AUDIO CONVERT
   ; ============================================
-  gPageContainers(5) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(5), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Audio Convert", "Convert audio formats, adjust bitrate/sample rate, and edit ID3 tags.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1367,13 +1483,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_AC, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an audio file.")
   SetGadgetColor(#TXT_STATUS_AC, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_AC, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(5), #True)
+  HideGadget(gPageContainers(6), #True)
   
   ; ============================================
-  ; PAGE 6: IMAGE CONVERT
+  ; PAGE 7: IMAGE CONVERT
   ; ============================================
-  gPageContainers(6) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(7) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(7), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Convert", "Convert JPG, HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1417,13 +1533,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMG, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select input and click Convert.")
   SetGadgetColor(#TXT_STATUS_IMG, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMG, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(6), #True)
+  HideGadget(gPageContainers(7), #True)
   
   ; ============================================
-  ; PAGE 7: IMAGE SIZE
+  ; PAGE 8: IMAGE SIZE
   ; ============================================
-  gPageContainers(7) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(7), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(8) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(8), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Size", "Resize single or multiple images by percentage or exact dimensions.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1493,13 +1609,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMGSZ, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an image file.")
   SetGadgetColor(#TXT_STATUS_IMGSZ, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMGSZ, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(7), #True)
+  HideGadget(gPageContainers(8), #True)
   
   ; ============================================
-  ; PAGE 8: METADATA REMOVER
+  ; PAGE 9: METADATA REMOVER
   ; ============================================
-  gPageContainers(8) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
-  SetGadgetColor(gPageContainers(8), #PB_Gadget_BackColor, gColCanvas)
+  gPageContainers(9) = ContainerGadget(#PB_Any, 200, 40, 660, 600, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(9), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Metadata Remover", "Remove EXIF, GPS, XMP, and IPTC metadata from images using ExifTool.")
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
@@ -1534,7 +1650,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
   TextGadget(#TXT_STATUS_IMGMETA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select an image and click Remove Metadata.")
   SetGadgetColor(#TXT_STATUS_IMGMETA, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_IMGMETA, FontID(gFontBodySm))
   CloseGadgetList()
-  HideGadget(gPageContainers(8), #True)
+  HideGadget(gPageContainers(9), #True)
   
   ; =====================================================================
   ; EVENT LOOP
@@ -1546,6 +1662,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
     ev = WaitWindowEvent()
     Select ev
       Case #PB_Event_CloseWindow
+        StopCutPreviewWorker()
         WriteLog("=== " + #APP_NAME + " Closed ===")
         If gShlwapi : CloseLibrary(gShlwapi) : EndIf
         End
@@ -1570,16 +1687,21 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
                             LoadVideoConvertFile(droppedItem)
                         EndIf
                         
-                    Case 3 ; Merge Audio
+                    Case 3 ; Cut Video
+                        If FileSize(droppedItem) >= 0
+                            LoadCutVideoFile(droppedItem)
+                        EndIf
+                        
+                    Case 4 ; Merge Audio
                         HandleMergeAudioDrop(dropFiles)
                         
-                    Case 4 ; Extract Audio
+                    Case 5 ; Extract Audio
                         If FileSize(droppedItem) >= 0
                             SaveTabLastDir("extract_audio", droppedItem)
                             LoadAudioInputFile(droppedItem)
                         EndIf
                         
-                   Case 5 ; Audio Convert
+                   Case 6 ; Audio Convert
                       If FileSize(droppedItem) >= 0
                           gACInputPath = droppedItem
                           SetGadgetText(#STR_AC_INPUT, droppedItem)
@@ -1601,13 +1723,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
                           SetGadgetText(#TXT_STATUS_AC, "Ready. Adjust settings and click Convert.")
                       EndIf
                         
-                    Case 6 ; Image Convert
+                    Case 7 ; Image Convert
                         HandleImageDrop(dropFiles)
                         
-                    Case 7 ; Image Size
+                    Case 8 ; Image Size
                         HandleImgSzDrop(dropFiles)
                         
-                    Case 8 ; Metadata Remover
+                    Case 9 ; Metadata Remover
                         HandleImgMetaDrop(dropFiles)
                 EndSelect
             EndIf
@@ -1615,6 +1737,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
       Case #PB_Event_Timer
         If EventTimer() = #TIMER_MV_PROBE
           HandleMVProbeTimer()
+        ElseIf EventTimer() = #TIMER_CUT_PREVIEW
+          HandleCutPreviewTimer()
         EndIf
         
       Case #PB_Event_Menu
@@ -1699,6 +1823,24 @@ If OpenWindow(#WIN_MAIN, 0, 0, 860, 640, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #BTN_OPEN_FOLDER_VC : OpenFolder(gVCLastSavePath)
           Case #BTN_PLAY_VC
             If gVCLastSavePath <> "" : RunProgram(gVCLastSavePath, "", "") : EndIf
+          
+          ; --- Cut Video ---
+          Case #BTN_BROWSE_CUT : If evT = #PB_EventType_LeftClick : BrowseCutVideoInput() : EndIf
+          Case #CANVAS_CUT_TIMELINE : HandleCutTimelineEvent(evT)
+          Case #BTN_CUT_STEP_M5 : If evT = #PB_EventType_LeftClick : CutStepPlayhead(-5.0) : EndIf
+          Case #BTN_CUT_STEP_M1 : If evT = #PB_EventType_LeftClick : CutStepPlayhead(-1.0) : EndIf
+          Case #BTN_CUT_STEP_P1 : If evT = #PB_EventType_LeftClick : CutStepPlayhead(1.0) : EndIf
+          Case #BTN_CUT_STEP_P5 : If evT = #PB_EventType_LeftClick : CutStepPlayhead(5.0) : EndIf
+          Case #BTN_CUT_SET_START : If evT = #PB_EventType_LeftClick : CutSetStartAtPlayhead() : EndIf
+          Case #BTN_CUT_SET_END : If evT = #PB_EventType_LeftClick : CutSetEndAtPlayhead() : EndIf
+          Case #BTN_CUT_ADD_REMOVE : If evT = #PB_EventType_LeftClick : CutAddRemoveSegment() : EndIf
+          Case #BTN_CUT_CLEAR_CUTS : If evT = #PB_EventType_LeftClick : CutClearSegments() : EndIf
+          Case #COMBO_CUT_MODE : UpdateCutReadouts() : DrawCutTimeline()
+          Case #CHK_CUT_FAST : If evT = #PB_EventType_LeftClick : UpdateCutReadouts() : EndIf
+          Case #BTN_CUT_START : If evT = #PB_EventType_LeftClick : DoCutVideo() : EndIf
+          Case #BTN_OPEN_FOLDER_CUT : OpenFolder(gCutLastSavePath)
+          Case #BTN_PLAY_CUT
+            If gCutLastSavePath <> "" : RunProgram(gCutLastSavePath, "", "") : EndIf
           
           ; --- Extract Audio ---
           Case #BTN_BROWSE_AUDIO
@@ -1794,6 +1936,8 @@ DataSection
   Nav6Act: : IncludeBinary "icons\nav_photo_size_select_large_act.png"
   Nav7:    : IncludeBinary "icons\nav_metadata.png"
   Nav7Act: : IncludeBinary "icons\nav_metadata_act.png"
+  Nav8:    : IncludeBinary "icons\nav_cut.png"
+  Nav8Act: : IncludeBinary "icons\nav_cut_act.png"
   FontInterReg:  : IncludeBinary "fonts\Inter-Regular.ttf"  : FontInterRegEnd:
   FontInterSemi: : IncludeBinary "fonts\Inter-SemiBold.ttf" : FontInterSemiEnd:
   FontInterBold: : IncludeBinary "fonts\Inter-Bold.ttf"     : FontInterBoldEnd:
@@ -1814,4 +1958,4 @@ EndDataSection
 ; UseIcon = icon.ico
 ; Executable = Alzara Visions.exe
 ; IncludeVersionInfo
-; VersionField0 = 1.0
+; VersionField0 = 1.9
