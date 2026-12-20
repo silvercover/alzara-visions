@@ -26,6 +26,16 @@ Procedure.q VCol(rgbCol, alpha = 255)
   ProcedureReturn RGBA(Red(rgbCol), Green(rgbCol), Blue(rgbCol), alpha)
 EndProcedure
 
+Procedure GetCanvasPixelSize(gadget, *outW.Integer, *outH.Integer)
+  Protected rc.RECT
+  If IsGadget(gadget) And GetClientRect_(GadgetID(gadget), @rc)
+    *outW\i = rc\right - rc\left
+    *outH\i = rc\bottom - rc\top
+  EndIf
+  If *outW\i <= 0 : *outW\i = DesktopScaledX(GadgetWidth(gadget)) : EndIf
+  If *outH\i <= 0 : *outH\i = DesktopScaledY(GadgetHeight(gadget)) : EndIf
+EndProcedure
+
 Procedure AddRoundRectPath(x.d, y.d, w.d, h.d, r.d)
   If r <= 0
     AddPathBox(x, y, w, h)
@@ -189,11 +199,14 @@ Procedure DrawFluentHeader()
   Protected w = GadgetWidth(#CANVAS_HEADER)
   Protected h = GadgetHeight(#CANVAS_HEADER)
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  Protected pw, ph
+  GetCanvasPixelSize(#CANVAS_HEADER, @pw, @ph)
   
-  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  Protected buf = CreateImage(#PB_Any, pw, ph, 24, gColSurface)
   If Not buf : ProcedureReturn : EndIf
   
   If StartVectorDrawing(ImageVectorOutput(buf))
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gColSurface))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -249,22 +262,24 @@ Procedure DrawFluentHeader()
   
   Protected hdc = StartDrawing(ImageOutput(buf))
   If hdc
+    Protected icW = DesktopScaledX(24)
+    Protected icH = DesktopScaledY(24)
     If gHeaderIcon = 0
-      gHeaderIcon = LoadImage_(0, gAppDir + "icon.ico", #IMAGE_ICON, 24, 24, #LR_LOADFROMFILE)
+      gHeaderIcon = LoadImage_(0, gAppDir + "icon.ico", #IMAGE_ICON, icW, icH, #LR_LOADFROMFILE)
       If gHeaderIcon = 0
         ExtractIconEx_(ProgramFilename(), 0, 0, @gHeaderIcon, 1)
       EndIf
     EndIf
     If gHeaderIcon
-      DrawIconEx_(hdc, 16, 8, gHeaderIcon, 24, 24, 0, 0, #DI_NORMAL)
+      DrawIconEx_(hdc, DesktopScaledX(16), DesktopScaledY(8), gHeaderIcon, icW, icH, 0, 0, #DI_NORMAL)
     EndIf
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontTitleSm))
-    DrawText(48, 12, #APP_TITLE, gColText)
+    DrawText(DesktopScaledX(48), DesktopScaledY(12), #APP_TITLE, gColText)
     
     DrawingFont(FontID(gFontBodySm))
-    If gHoverHdrBtn = 0 : DrawText(w - 234, 13, "Tools (Log)", gColText) : Else : DrawText(w - 234, 13, "Tools (Log)", gColTextMuted) : EndIf
-    If gHoverHdrBtn = 1 : DrawText(w - 144, 13, "About", gColText) : Else : DrawText(w - 144, 13, "About", gColTextMuted) : EndIf
+    If gHoverHdrBtn = 0 : DrawText(DesktopScaledX(w - 234), DesktopScaledY(13), "Tools (Log)", gColText) : Else : DrawText(DesktopScaledX(w - 234), DesktopScaledY(13), "Tools (Log)", gColTextMuted) : EndIf
+    If gHoverHdrBtn = 1 : DrawText(DesktopScaledX(w - 144), DesktopScaledY(13), "About", gColText) : Else : DrawText(DesktopScaledX(w - 144), DesktopScaledY(13), "About", gColTextMuted) : EndIf
     StopDrawing()
   EndIf
   
@@ -276,8 +291,8 @@ Procedure DrawFluentHeader()
 EndProcedure
 
 Procedure HandleHeaderEvent(evType)
-  Protected mx = GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseX)
-  Protected my = GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseY)
+  Protected mx = DesktopUnscaledX(GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseX))
+  Protected my = DesktopUnscaledY(GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseY))
   Protected w = GadgetWidth(#CANVAS_HEADER)
   Protected newHover = -1
   
@@ -336,10 +351,13 @@ Procedure DrawFluentSidebar()
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected i, txtCol, ic
   
-  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  Protected pw, ph
+  GetCanvasPixelSize(#CANVAS_SIDEBAR, @pw, @ph)
+  Protected buf = CreateImage(#PB_Any, pw, ph, 24, gColSidebar)
   If Not buf : ProcedureReturn : EndIf
   
   If StartVectorDrawing(ImageVectorOutput(buf))
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gColSidebar))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -376,9 +394,9 @@ Procedure DrawFluentSidebar()
   If StartDrawing(ImageOutput(buf))
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontSection))
-    DrawText(20, 14, "VIDEO", gColTextMuted)
-    DrawText(20, 192, "AUDIO", gColTextMuted)
-    DrawText(20, 370, "IMAGE", gColTextMuted)
+    DrawText(DesktopScaledX(20), DesktopScaledY(14), "VIDEO", gColTextMuted)
+    DrawText(DesktopScaledX(20), DesktopScaledY(192), "AUDIO", gColTextMuted)
+    DrawText(DesktopScaledX(20), DesktopScaledY(370), "IMAGE", gColTextMuted)
     
     For i = 0 To 10
       If i = gActiveTab
@@ -391,7 +409,7 @@ Procedure DrawFluentSidebar()
         txtCol = gColTextMuted
         DrawingFont(FontID(gFontBody))
       EndIf
-      DrawText(48, gSideItems(i)\y + 9, gSideItems(i)\label, txtCol)
+      DrawText(DesktopScaledX(48), DesktopScaledY(gSideItems(i)\y + 9), gSideItems(i)\label, txtCol)
     Next
     StopDrawing()
   EndIf
@@ -417,8 +435,8 @@ Procedure SwitchTab(newTab)
 EndProcedure
 
 Procedure HandleSidebarEvent(evType)
-  Protected mx = GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseX)
-  Protected my = GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseY)
+  Protected mx = DesktopUnscaledX(GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseX))
+  Protected my = DesktopUnscaledY(GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseY))
   Protected i, hit = -1
   
   If mx >= 12 And mx <= 188
@@ -451,12 +469,12 @@ EndProcedure
 ; Card & Typography Helpers (Anti-aliased 8px rounded cards)
 ; =====================================================================
 Procedure CreatePageHeader(x, y, title.s, subtitle.s)
-  Protected t1 = TextGadget(#PB_Any, x, y, 600, 24, title)
+  Protected t1 = TextGadget(#PB_Any, x, y, 720, 24, title)
   SetGadgetFont(t1, FontID(gFontTitleLg))
   SetGadgetColor(t1, #PB_Gadget_BackColor, gColCanvas)
   SetGadgetColor(t1, #PB_Gadget_FrontColor, gColText)
   
-  Protected t2 = TextGadget(#PB_Any, x, y + 24, 600, 18, subtitle)
+  Protected t2 = TextGadget(#PB_Any, x, y + 24, 720, 18, subtitle)
   SetGadgetFont(t2, FontID(gFontBodySm))
   SetGadgetColor(t2, #PB_Gadget_BackColor, gColCanvas)
   SetGadgetColor(t2, #PB_Gadget_FrontColor, gColTextMuted)
@@ -465,7 +483,13 @@ EndProcedure
 Procedure CreateCard(x, y, w, h)
   Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
   DisableGadget(bg, #True)
+  Protected pw, ph
+  GetCanvasPixelSize(bg, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(bg))
+    VectorSourceColor(VCol(gColCanvas))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gColCanvas))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -489,7 +513,13 @@ Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = 
   If bgCol = -1 : bgCol = gColSurfaceSub : EndIf
   Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
   DisableGadget(bg, #True)
+  Protected pw, ph
+  GetCanvasPixelSize(bg, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(bg))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gColSurface))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -516,7 +546,13 @@ EndProcedure
 Procedure CreateFluentCombo(gadget, x, y, w, h)
   Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
   DisableGadget(bg, #True)
+  Protected pw, ph
+  GetCanvasPixelSize(bg, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(bg))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gColSurface))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -565,10 +601,16 @@ Procedure DrawFluentButton(gadget)
     EndSelect
   EndIf
   
-  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  Protected pw, ph
+  GetCanvasPixelSize(gadget, @pw, @ph)
+  Protected buf = CreateImage(#PB_Any, pw, ph, 24, gFluentBtns()\parentBg)
   If Not buf : ProcedureReturn : EndIf
   
   If StartVectorDrawing(ImageVectorOutput(buf))
+    VectorSourceColor(VCol(gFluentBtns()\parentBg))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gFluentBtns()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -593,7 +635,7 @@ Procedure DrawFluentButton(gadget)
     DrawingFont(FontID(gFontLabel))
     Protected tw = TextWidth(gFluentBtns()\text)
     Protected th = TextHeight(gFluentBtns()\text)
-    DrawText((w - tw) / 2, (h - th) / 2, gFluentBtns()\text, fgCol)
+    DrawText((pw - tw) / 2, (ph - th) / 2, gFluentBtns()\text, fgCol)
     StopDrawing()
   EndIf
   
@@ -627,6 +669,16 @@ Procedure SetFluentButtonDisabled(gadget, state)
   EndIf
 EndProcedure
 
+Procedure SetFluentButtonText(gadget, text.s)
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentBtns(), key)
+    gFluentBtns(key)\text = text
+    DrawFluentButton(gadget)
+  ElseIf IsGadget(gadget)
+    SetGadgetText(gadget, text)
+  EndIf
+EndProcedure
+
 Procedure HandleFluentButtonHover(gadget, evType)
   Protected key.s = Str(gadget)
   If Not FindMapElement(gFluentBtns(), key) : ProcedureReturn : EndIf
@@ -653,10 +705,16 @@ Procedure DrawFluentCheckBox(gadget)
   Protected cy.d = h / 2.0
   Protected bx.d = 1.0, by.d = cy - 8.0
   
-  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  Protected pw, ph
+  GetCanvasPixelSize(gadget, @pw, @ph)
+  Protected buf = CreateImage(#PB_Any, pw, ph, 24, gFluentChecks()\parentBg)
   If Not buf : ProcedureReturn : EndIf
   
   If StartVectorDrawing(ImageVectorOutput(buf))
+    VectorSourceColor(VCol(gFluentChecks()\parentBg))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gFluentChecks()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -697,7 +755,7 @@ Procedure DrawFluentCheckBox(gadget)
     Protected fgCol = gColText
     If gFluentChecks()\disabled : fgCol = gColDisabledFg : EndIf
     Protected th = TextHeight(gFluentChecks()\text)
-    DrawText(24, (h - th) / 2, gFluentChecks()\text, fgCol)
+    DrawText(DesktopScaledX(24), (ph - th) / 2, gFluentChecks()\text, fgCol)
     StopDrawing()
   EndIf
   
@@ -772,7 +830,13 @@ Procedure DrawFluentSlider(gadget)
   If ratio > 1.0 : ratio = 1.0 : EndIf
   Protected tx.d = padX + ratio * trackW
   
+  Protected pw, ph
+  GetCanvasPixelSize(gadget, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gFluentSliders()\parentBg))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gFluentSliders()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -843,7 +907,7 @@ Procedure HandleFluentSliderEvent(gadget, evType)
       DrawFluentSlider(gadget)
     Case #PB_EventType_LeftButtonDown
       gFluentSliders(key)\dragging = #True
-      mx = GetGadgetAttribute(gadget, #PB_Canvas_MouseX)
+      mx = DesktopUnscaledX(GetGadgetAttribute(gadget, #PB_Canvas_MouseX))
       ratio = (mx - padX) / trackW
       If ratio < 0.0 : ratio = 0.0 : EndIf
       If ratio > 1.0 : ratio = 1.0 : EndIf
@@ -856,7 +920,7 @@ Procedure HandleFluentSliderEvent(gadget, evType)
       DrawFluentSlider(gadget)
     Case #PB_EventType_MouseMove
       If gFluentSliders(key)\dragging
-        mx = GetGadgetAttribute(gadget, #PB_Canvas_MouseX)
+        mx = DesktopUnscaledX(GetGadgetAttribute(gadget, #PB_Canvas_MouseX))
         ratio = (mx - padX) / trackW
         If ratio < 0.0 : ratio = 0.0 : EndIf
         If ratio > 1.0 : ratio = 1.0 : EndIf
@@ -900,10 +964,16 @@ Procedure DrawFluentTable(gadget)
   EndIf
   If totalRows <= visibleRows : gFluentTables()\scrollOffset = 0 : EndIf
   
-  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  Protected pw, ph
+  GetCanvasPixelSize(gadget, @pw, @ph)
+  Protected buf = CreateImage(#PB_Any, pw, ph, 24, gColSurface)
   If Not buf : ProcedureReturn : EndIf
   
   If StartVectorDrawing(ImageVectorOutput(buf))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gColSurface))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -966,27 +1036,31 @@ Procedure DrawFluentTable(gadget)
   If StartDrawing(ImageOutput(buf))
     DrawingMode(#PB_2DDrawing_Transparent)
     DrawingFont(FontID(gFontBodySm))
-    DrawText(12, (hdrH - 14) / 2, gFluentTables()\h0, gColTextMuted)
-    DrawText(12 + w0, (hdrH - 14) / 2, gFluentTables()\h1, gColTextMuted)
+    Protected pHdrH = DesktopScaledY(hdrH)
+    Protected pRowH = DesktopScaledY(rowH)
+    Protected thHdr = TextHeight(gFluentTables()\h0)
+    DrawText(DesktopScaledX(12), (pHdrH - thHdr) / 2, gFluentTables()\h0, gColTextMuted)
+    DrawText(DesktopScaledX(12 + w0), (pHdrH - thHdr) / 2, gFluentTables()\h1, gColTextMuted)
     Protected h2w = TextWidth(gFluentTables()\h2)
-    DrawText(w - 14 - h2w, (hdrH - 14) / 2, gFluentTables()\h2, gColTextMuted)
+    DrawText(pw - DesktopScaledX(14) - h2w, (pHdrH - thHdr) / 2, gFluentTables()\h2, gColTextMuted)
     
     idx = 0
     y = hdrH + 1
     ForEach gFluentTables()\rows()
       If idx >= gFluentTables()\scrollOffset And y + rowH <= h - 1
+        Protected py = DesktopScaledY(Int(y))
         If idx = gFluentTables()\selected : idxCol = gColPrimary : Else : idxCol = gColTextMuted : EndIf
         idxStr = gFluentTables()\rows()\col0
         If Len(idxStr) = 1 : idxStr = "0" + idxStr : EndIf
         DrawingFont(FontID(gFontMono))
-        DrawText(12, y + (rowH - 14) / 2, idxStr, idxCol)
+        DrawText(DesktopScaledX(12), py + (pRowH - TextHeight(idxStr)) / 2, idxStr, idxCol)
         
         DrawingFont(FontID(gFontBody))
-        DrawText(12 + w0, y + (rowH - 15) / 2, gFluentTables()\rows()\col1, gColText)
+        DrawText(DesktopScaledX(12 + w0), py + (pRowH - TextHeight(gFluentTables()\rows()\col1)) / 2, gFluentTables()\rows()\col1, gColText)
         
         DrawingFont(FontID(gFontMono))
         Protected c2w = TextWidth(gFluentTables()\rows()\col2)
-        DrawText(w - 14 - c2w, y + (rowH - 14) / 2, gFluentTables()\rows()\col2, gColTextMuted)
+        DrawText(pw - DesktopScaledX(14) - c2w, py + (pRowH - TextHeight(gFluentTables()\rows()\col2)) / 2, gFluentTables()\rows()\col2, gColTextMuted)
         
         y + rowH
       EndIf
@@ -1085,7 +1159,7 @@ EndProcedure
 Procedure HandleFluentTableEvent(gadget, evType)
   Protected key.s = Str(gadget)
   If Not FindMapElement(gFluentTables(), key) : ProcedureReturn : EndIf
-  Protected my = GetGadgetAttribute(gadget, #PB_Canvas_MouseY)
+  Protected my = DesktopUnscaledY(GetGadgetAttribute(gadget, #PB_Canvas_MouseY))
   Protected hdrH = gFluentTables()\headerHeight
   Protected rowH = gFluentTables()\rowHeight
   Protected total = ListSize(gFluentTables()\rows())
@@ -1134,7 +1208,13 @@ Procedure DrawFluentProgress(gadget)
   If val > 100 : val = 100 : EndIf
   Protected fillW.d = (w * val) / 100.0
   
+  Protected pw, ph
+  GetCanvasPixelSize(gadget, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(gadget))
+    VectorSourceColor(VCol(gFluentProgs()\parentBg))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gFluentProgs()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -1211,10 +1291,16 @@ Procedure DrawFluentInfoBar(gadget)
   Protected cx.d = 14.0
   Protected cy.d = h / 2.0
   
-  Protected buf = CreateImage(#PB_Any, w, h, 24)
+  Protected pw, ph
+  GetCanvasPixelSize(gadget, @pw, @ph)
+  Protected buf = CreateImage(#PB_Any, pw, ph, 24, gFluentInfoBars()\parentBg)
   If Not buf : ProcedureReturn : EndIf
   
   If StartVectorDrawing(ImageVectorOutput(buf))
+    VectorSourceColor(VCol(gFluentInfoBars()\parentBg))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     VectorSourceColor(VCol(gFluentInfoBars()\parentBg))
     AddPathBox(0, 0, w, h)
     FillPath()
@@ -1247,8 +1333,8 @@ Procedure DrawFluentInfoBar(gadget)
     If StartDrawing(ImageOutput(buf))
       DrawingMode(#PB_2DDrawing_Transparent)
       DrawingFont(FontID(gFontBodySm))
-      Protected ty = (h - TextHeight(txt)) / 2
-      DrawText(26, ty, txt, gColTextMuted)
+      Protected ty = (ph - TextHeight(txt)) / 2
+      DrawText(DesktopScaledX(26), ty, txt, gColTextMuted)
       StopDrawing()
     EndIf
   EndIf

@@ -473,7 +473,13 @@ Procedure DrawMVTimeline()
   If gMVTimelineScrollX < 0 : gMVTimelineScrollX = 0 : EndIf
   If gMVTimelineScrollX > gMVTimelineMaxScroll : gMVTimelineScrollX = gMVTimelineMaxScroll : EndIf
   
+  Protected pw, ph
+  GetCanvasPixelSize(#CANVAS_MV_TIMELINE, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(#CANVAS_MV_TIMELINE))
+    VectorSourceColor(VCol(gColSurface))
+    AddPathBox(0, 0, pw, ph)
+    FillPath()
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
     ; Background
     AddRoundRectPath(0.5, 0.5, w - 1, h - 1, 6)
     VectorSourceColor(VCol(gColSurfaceSub))
@@ -626,17 +632,18 @@ Procedure DrawMVTimeline()
     
     If gFileCount = 0
       Protected emptyTxt.s = "Add videos to arrange them visually on the timeline"
-      DrawText((w - TextWidth(emptyTxt)) / 2, rulerH + (h - rulerH - 14) / 2, emptyTxt, gColTextMuted)
+      DrawText((pw - TextWidth(emptyTxt)) / 2, DesktopScaledY(rulerH) + (ph - DesktopScaledY(rulerH) - TextHeight(emptyTxt)) / 2, emptyTxt, gColTextMuted)
     Else
       ; Ruler cumulative timestamps
       Protected cumSec.d = 0.0, lastLblX.d = -100.0
-      ClipOutput(2, 1, w - 92, rulerH - 1)
+      Protected pRulerH = DesktopScaledY(rulerH)
+      ClipOutput(DesktopScaledX(2), DesktopScaledY(1), DesktopScaledX(w - 92), DesktopScaledY(rulerH - 1))
       For i = 0 To gFileCount - 1
         Protected rx2.d = gMVClipX(i) - gMVTimelineScrollX
         If rx2 >= -40 And rx2 <= w And rx2 - lastLblX >= 48
           Protected tLbl.s = FormatMVDuration(cumSec)
           If cumSec = 0.0 : tLbl = "00:00" : EndIf
-          DrawText(Int(rx2) + 3, (rulerH - 14) / 2, tLbl, gColTextMuted)
+          DrawText(DesktopScaledX(Int(rx2) + 3), (pRulerH - TextHeight(tLbl)) / 2, tLbl, gColTextMuted)
           lastLblX = rx2
         EndIf
         If FindMapElement(gMVClips(), gFiles(i)) And gMVClips()\durationSec > 0.0
@@ -648,16 +655,21 @@ Procedure DrawMVTimeline()
       ; Total duration on top-right of ruler
       Protected totStr.s = "Total: " + FormatMVDuration(totalDur)
       If totalDur <= 0.0 : totStr = Str(gFileCount) + " clip(s)" : EndIf
-      DrawText(w - TextWidth(totStr) - 10, (rulerH - 14) / 2, totStr, gColPrimary)
+      DrawText(pw - TextWidth(totStr) - DesktopScaledX(10), (pRulerH - TextHeight(totStr)) / 2, totStr, gColPrimary)
       
       ; Clip pills & filenames
-      ClipOutput(2, rulerH + 1, w - 4, h - rulerH - 2)
+      ClipOutput(DesktopScaledX(2), DesktopScaledY(rulerH + 1), DesktopScaledX(w - 4), DesktopScaledY(h - rulerH - 2))
       For i = 0 To gFileCount - 1
         Protected cx2 = Int(gMVClipX(i) - gMVTimelineScrollX)
         Protected cw2 = Int(gMVClipW(i))
         If cx2 + cw2 >= 0 And cx2 <= w
+          Protected pcx2 = DesktopScaledX(cx2)
+          Protected pcw2 = DesktopScaledX(cw2)
+          Protected pTrackTop = DesktopScaledY(trackTop)
+          Protected pTrackH = DesktopScaledY(trackH)
           Protected isSel2 = Bool(i = selIdx)
           Protected footerH2 = 22
+          Protected pFooterH2 = DesktopScaledY(footerH2)
           Protected thumbH2 = trackH - footerH2 - 4
           
           ; Placeholder "..." if thumbnail not yet loaded
@@ -667,36 +679,37 @@ Procedure DrawMVTimeline()
           EndIf
           If Not hasImg And thumbH2 > 14
             Protected loadTxt.s = "..."
-            DrawText(cx2 + (cw2 - TextWidth(loadTxt)) / 2, trackTop + 2 + (thumbH2 - 14) / 2, loadTxt, RGB(148, 163, 184))
+            DrawText(pcx2 + (pcw2 - TextWidth(loadTxt)) / 2, pTrackTop + DesktopScaledY(2) + (DesktopScaledY(thumbH2) - TextHeight(loadTxt)) / 2, loadTxt, RGB(148, 163, 184))
           EndIf
           
           ; Index pill (#1, #2...)
           Protected idxTxt.s = "#" + Str(i + 1)
-          Protected idxPillW = TextWidth(idxTxt) + 10
+          Protected idxPillW = TextWidth(idxTxt) + DesktopScaledX(10)
+          Protected idxPillH = DesktopScaledY(16)
           Protected idxPillCol = RGB(30, 41, 59)
           If isSel2 : idxPillCol = gColPrimary : EndIf
           DrawingMode(#PB_2DDrawing_Default)
-          RoundBox(cx2 + 5, trackTop + 5, idxPillW, 16, 4, 4, idxPillCol)
+          RoundBox(pcx2 + DesktopScaledX(5), pTrackTop + DesktopScaledY(5), idxPillW, idxPillH, DesktopScaledX(4), DesktopScaledY(4), idxPillCol)
           DrawingMode(#PB_2DDrawing_Transparent)
-          DrawText(cx2 + 10, trackTop + 6, idxTxt, RGB(255, 255, 255))
+          DrawText(pcx2 + DesktopScaledX(10), pTrackTop + DesktopScaledY(5) + (idxPillH - TextHeight(idxTxt)) / 2, idxTxt, RGB(255, 255, 255))
           
           ; Duration pill (top-right)
           Protected durVal.d = 0.0
           If FindMapElement(gMVClips(), gFiles(i)) : durVal = gMVClips()\durationSec : EndIf
           If durVal > 0.0
             Protected durTxt.s = FormatMVDuration(durVal)
-            Protected durPillW = TextWidth(durTxt) + 10
-            If cw2 > idxPillW + durPillW + 14
+            Protected durPillW = TextWidth(durTxt) + DesktopScaledX(10)
+            If pcw2 > idxPillW + durPillW + DesktopScaledX(14)
               DrawingMode(#PB_2DDrawing_Default)
-              RoundBox(cx2 + cw2 - durPillW - 5, trackTop + 5, durPillW, 16, 4, 4, RGB(30, 41, 59))
+              RoundBox(pcx2 + pcw2 - durPillW - DesktopScaledX(5), pTrackTop + DesktopScaledY(5), durPillW, idxPillH, DesktopScaledX(4), DesktopScaledY(4), RGB(30, 41, 59))
               DrawingMode(#PB_2DDrawing_Transparent)
-              DrawText(cx2 + cw2 - durPillW, trackTop + 6, durTxt, RGB(255, 255, 255))
+              DrawText(pcx2 + pcw2 - durPillW, pTrackTop + DesktopScaledY(5) + (idxPillH - TextHeight(durTxt)) / 2, durTxt, RGB(255, 255, 255))
             EndIf
           EndIf
           
           ; Filename footer
-          Protected fName.s = TruncateTextToWidth(GetFilePart(gFiles(i)), cw2 - 10)
-          DrawText(cx2 + 5, trackTop + trackH - footerH2 + (footerH2 - 14) / 2, fName, gColText)
+          Protected fName.s = TruncateTextToWidth(GetFilePart(gFiles(i)), pcw2 - DesktopScaledX(10))
+          DrawText(pcx2 + DesktopScaledX(5), pTrackTop + pTrackH - pFooterH2 + (pFooterH2 - TextHeight(fName)) / 2, fName, gColText)
         EndIf
       Next
       UnclipOutput()
@@ -733,8 +746,8 @@ Procedure HandleMVTimelineEvent(evType)
   If Not IsGadget(#CANVAS_MV_TIMELINE) : ProcedureReturn : EndIf
   Protected w = GadgetWidth(#CANVAS_MV_TIMELINE)
   Protected h = GadgetHeight(#CANVAS_MV_TIMELINE)
-  Protected mx = GetGadgetAttribute(#CANVAS_MV_TIMELINE, #PB_Canvas_MouseX)
-  Protected my = GetGadgetAttribute(#CANVAS_MV_TIMELINE, #PB_Canvas_MouseY)
+  Protected mx = DesktopUnscaledX(GetGadgetAttribute(#CANVAS_MV_TIMELINE, #PB_Canvas_MouseX))
+  Protected my = DesktopUnscaledY(GetGadgetAttribute(#CANVAS_MV_TIMELINE, #PB_Canvas_MouseY))
   
   Select evType
     Case #PB_EventType_MouseMove
@@ -850,26 +863,26 @@ Procedure ToggleMVViewMode()
       HideGadget(#BTN_MOVE_UP, #False)
       HideGadget(#BTN_MOVE_DOWN, #False)
       HideGadget(#CANVAS_MV_TIMELINE, #False)
-      ResizeGadget(#LIST_VIDEOS, 12, 10, 560, 150)
-      ResizeGadget(#BTN_MOVE_UP, 580, 55, 28, 28)
-      ResizeGadget(#BTN_MOVE_DOWN, 580, 89, 28, 28)
-      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 166, 596, 150)
+      ResizeGadget(#LIST_VIDEOS, 12, 10, 660, 188)
+      ResizeGadget(#BTN_MOVE_UP, 680, 74, 28, 28)
+      ResizeGadget(#BTN_MOVE_DOWN, 680, 108, 28, 28)
+      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 204, 696, 188)
       gFluentBtns(Str(#BTN_MV_VIEW))\text = "View: Both"
     Case 1 ; Timeline Only
       HideGadget(#LIST_VIDEOS, #True)
       HideGadget(#BTN_MOVE_UP, #True)
       HideGadget(#BTN_MOVE_DOWN, #True)
       HideGadget(#CANVAS_MV_TIMELINE, #False)
-      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 10, 596, 306)
+      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 10, 696, 382)
       gFluentBtns(Str(#BTN_MV_VIEW))\text = "View: Timeline"
     Case 2 ; List Only
       HideGadget(#CANVAS_MV_TIMELINE, #True)
       HideGadget(#LIST_VIDEOS, #False)
       HideGadget(#BTN_MOVE_UP, #False)
       HideGadget(#BTN_MOVE_DOWN, #False)
-      ResizeGadget(#LIST_VIDEOS, 12, 10, 560, 306)
-      ResizeGadget(#BTN_MOVE_UP, 580, 130, 28, 28)
-      ResizeGadget(#BTN_MOVE_DOWN, 580, 164, 28, 28)
+      ResizeGadget(#LIST_VIDEOS, 12, 10, 660, 382)
+      ResizeGadget(#BTN_MOVE_UP, 680, 168, 28, 28)
+      ResizeGadget(#BTN_MOVE_DOWN, 680, 202, 28, 28)
       gFluentBtns(Str(#BTN_MV_VIEW))\text = "View: List"
   EndSelect
   DrawFluentButton(#BTN_MV_VIEW)
