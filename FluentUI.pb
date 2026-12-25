@@ -69,12 +69,14 @@ Global gFontLabel   = 0
 Global gFontMono    = 0
 Global gFontRTL     = 0
 Global gFontLTR     = 0
+Global gFontWelcome = 0
 
 ; --- Navigation State ---
-Global gActiveTab   = 0
+Global gActiveTab   = -1
 Global gHoverTab    = -1
 Global gHoverHdrBtn = -1 ; 0=Tools, 1=About, 2=Min, 3=Close
 Global gHeaderIcon  = 0
+Global gWelcomeContainer.i = 0
 
 Structure SidebarItem
   label.s
@@ -177,6 +179,7 @@ Procedure InitFluentTheme()
   gFontMono    = LoadFont(#PB_Any, "Consolas", 9)
   gFontRTL     = LoadFont(#PB_Any, "Vazirmatn", 10)
   gFontLTR     = LoadFont(#PB_Any, "Segoe UI", 10)
+  gFontWelcome = LoadFont(#PB_Any, "Inter", 16, #PB_Font_Bold)
   
   gSideItems(0)\label = "Merge Video"      : gSideItems(0)\section = "VIDEO" : gSideItems(0)\iconId = #IMG_NAV_0 : gSideItems(0)\iconActId = #IMG_NAV_0_ACT : gSideItems(0)\y = 34  : gSideItems(0)\h = 34
   gSideItems(1)\label = "Video Size"       : gSideItems(1)\section = ""      : gSideItems(1)\iconId = #IMG_NAV_1 : gSideItems(1)\iconActId = #IMG_NAV_1_ACT : gSideItems(1)\y = 70  : gSideItems(1)\h = 34
@@ -421,11 +424,91 @@ Procedure DrawFluentSidebar()
   FreeImage(buf)
 EndProcedure
 
+Procedure DrawWelcomeScreen()
+  If Not IsGadget(#CANVAS_WELCOME) : ProcedureReturn : EndIf
+  Protected w = GadgetWidth(#CANVAS_WELCOME)
+  Protected h = GadgetHeight(#CANVAS_WELCOME)
+  If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
+  
+  Protected pw, ph
+  GetCanvasPixelSize(#CANVAS_WELCOME, @pw, @ph)
+  Protected buf = CreateImage(#PB_Any, pw, ph, 24, gColCanvas)
+  If Not buf : ProcedureReturn : EndIf
+  
+  Protected maxImgSize.d = 220.0
+  Protected drawW.d = 0, drawH.d = 0
+  Protected gap.d = 22.0
+  Protected txt.s = "What do you want Alzara do?"
+  Protected txtW.i = 0, txtH.i = 0
+  
+  If StartDrawing(ImageOutput(buf))
+    DrawingFont(FontID(gFontWelcome))
+    txtW = TextWidth(txt)
+    txtH = TextHeight(txt)
+    StopDrawing()
+  EndIf
+  
+  Protected txtLogH.d = DesktopUnscaledY(txtH)
+  If txtLogH <= 0 : txtLogH = 26 : EndIf
+  
+  If IsImage(#IMG_WELCOME)
+    Protected origW.d = ImageWidth(#IMG_WELCOME)
+    Protected origH.d = ImageHeight(#IMG_WELCOME)
+    If origW > 0 And origH > 0
+      Protected scale.d = maxImgSize / origW
+      If maxImgSize / origH < scale : scale = maxImgSize / origH : EndIf
+      drawW = origW * scale
+      drawH = origH * scale
+    EndIf
+  EndIf
+  
+  Protected totalH.d = txtLogH
+  If drawH > 0 : totalH = drawH + gap + txtLogH : EndIf
+  Protected startY.d = (h - totalH) / 2.0
+  
+  If StartVectorDrawing(ImageVectorOutput(buf))
+    ScaleCoordinates(pw / (w * 1.0), ph / (h * 1.0))
+    VectorSourceColor(VCol(gColCanvas))
+    AddPathBox(0, 0, w, h)
+    FillPath()
+    
+    If IsImage(#IMG_WELCOME) And drawW > 0 And drawH > 0
+      MovePathCursor((w - drawW) / 2.0, startY)
+      DrawVectorImage(ImageID(#IMG_WELCOME), 255, drawW, drawH)
+    EndIf
+    StopVectorDrawing()
+  EndIf
+  
+  If StartDrawing(ImageOutput(buf))
+    DrawingMode(#PB_2DDrawing_Transparent)
+    DrawingFont(FontID(gFontWelcome))
+    Protected tx.i = (pw - txtW) / 2
+    Protected ty.i
+    If drawH > 0
+      ty = DesktopScaledY(startY + drawH + gap)
+    Else
+      ty = (ph - txtH) / 2
+    EndIf
+    DrawText(tx, ty, txt, gColText)
+    StopDrawing()
+  EndIf
+  
+  If StartDrawing(CanvasOutput(#CANVAS_WELCOME))
+    DrawImage(ImageID(buf), 0, 0)
+    StopDrawing()
+  EndIf
+  FreeImage(buf)
+EndProcedure
+
 Procedure SwitchTab(newTab)
   If newTab < 0 Or newTab > 10 : ProcedureReturn : EndIf
   If newTab = gActiveTab : ProcedureReturn : EndIf
-  If IsGadget(gPageContainers(gActiveTab))
-    HideGadget(gPageContainers(gActiveTab), #True)
+  If gActiveTab >= 0 And gActiveTab <= 10
+    If IsGadget(gPageContainers(gActiveTab))
+      HideGadget(gPageContainers(gActiveTab), #True)
+    EndIf
+  ElseIf gWelcomeContainer And IsGadget(gWelcomeContainer)
+    HideGadget(gWelcomeContainer, #True)
   EndIf
   gActiveTab = newTab
   If IsGadget(gPageContainers(gActiveTab))
@@ -468,13 +551,13 @@ EndProcedure
 ; =====================================================================
 ; Card & Typography Helpers (Anti-aliased 8px rounded cards)
 ; =====================================================================
-Procedure CreatePageHeader(x, y, title.s, subtitle.s)
-  Protected t1 = TextGadget(#PB_Any, x, y, 720, 24, title)
+Procedure CreatePageHeader(x, y, title.s, subtitle.s, w = 720)
+  Protected t1 = TextGadget(#PB_Any, x, y, w, 24, title)
   SetGadgetFont(t1, FontID(gFontTitleLg))
   SetGadgetColor(t1, #PB_Gadget_BackColor, gColCanvas)
   SetGadgetColor(t1, #PB_Gadget_FrontColor, gColText)
   
-  Protected t2 = TextGadget(#PB_Any, x, y + 24, 720, 18, subtitle)
+  Protected t2 = TextGadget(#PB_Any, x, y + 24, w, 18, subtitle)
   SetGadgetFont(t2, FontID(gFontBodySm))
   SetGadgetColor(t2, #PB_Gadget_BackColor, gColCanvas)
   SetGadgetColor(t2, #PB_Gadget_FrontColor, gColTextMuted)
@@ -509,9 +592,12 @@ EndProcedure
 ; =====================================================================
 ; Fluent Input (Rounded 6px #CBD5E1 border + Borderless StringGadget)
 ; =====================================================================
+Global NewMap gFluentInputBg.i()
+
 Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = -1)
   If bgCol = -1 : bgCol = gColSurfaceSub : EndIf
   Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
+  gFluentInputBg(Str(gadget)) = bg
   DisableGadget(bg, #True)
   Protected pw, ph
   GetCanvasPixelSize(bg, @pw, @ph)
@@ -537,6 +623,17 @@ Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = 
     SetGadgetFont(gadget, FontID(gFontMono))
   Else
     SetGadgetFont(gadget, FontID(gFontBody))
+  EndIf
+EndProcedure
+
+Procedure HideFluentInput(gadget, state)
+  If FindMapElement(gFluentInputBg(), Str(gadget))
+    If IsGadget(gFluentInputBg())
+      HideGadget(gFluentInputBg(), state)
+    EndIf
+  EndIf
+  If IsGadget(gadget)
+    HideGadget(gadget, state)
   EndIf
 EndProcedure
 

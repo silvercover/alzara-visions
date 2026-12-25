@@ -21,6 +21,7 @@ UseZipPacker()
 Enumeration Gadgets
   #CANVAS_HEADER
   #CANVAS_SIDEBAR
+  #CANVAS_WELCOME
   #COMBO_MV_MODE
   #STR_FOLDER
   #TXT_MV_SUMMARY
@@ -120,6 +121,15 @@ Enumeration Gadgets
   #BTN_SORT_AZ
   #CANVAS_MV_TIMELINE
   #BTN_MV_VIEW
+  #CHK_MV_MUTE
+  #BTN_MV_ADD_AUDIO
+  #BTN_MV_CLEAR_AUDIO
+  #TXT_MV_AUDIO_NAME
+  #TXT_MV_FADEIN_LBL
+  #STR_MV_FADEIN
+  #TXT_MV_FADEOUT_LBL
+  #STR_MV_FADEOUT
+  #TXT_MV_FADE_UNIT
   ; --- Audio Convert Tab ---
   #STR_AC_INPUT
   #BTN_BROWSE_AC
@@ -261,6 +271,7 @@ EndEnumeration
 #TIMER_MV_PROBE = 1
 #TIMER_CUT_PREVIEW = 2
 #TIMER_CUT_PLAY = 3
+#TIMER_MV_AUDIO = 4
 
 Enumeration Images
   #IMG_TAB_VIDEO
@@ -286,6 +297,7 @@ Enumeration Images
   #IMG_NAV_8_ACT
   #IMG_NAV_9
   #IMG_NAV_9_ACT
+  #IMG_WELCOME
 EndEnumeration
 
 Global gLastSavePathReduce.s = ""
@@ -940,7 +952,7 @@ XIncludeFile "TranscribeAudio.pb"
 
 Procedure SyncFluentButtons()
   Protected i, g, en
-  Protected Dim btns(46)
+  Protected Dim btns(48)
   btns(0) = #BTN_MERGE
   btns(1) = #BTN_REDUCE
   btns(2) = #BTN_MA_MERGE
@@ -988,7 +1000,9 @@ Procedure SyncFluentButtons()
   btns(44) = #BTN_TR_SAVE_AS
   btns(45) = #BTN_CUT_SET_START
   btns(46) = #BTN_CUT_SET_END
-  For i = 0 To 46
+  btns(47) = #BTN_MV_ADD_AUDIO
+  btns(48) = #BTN_MV_CLEAR_AUDIO
+  For i = 0 To 48
     g = btns(i)
     If IsGadget(g) And FindMapElement(gFluentBtns(), Str(g))
       en = Bool(IsWindowEnabled_(GadgetID(g)) = 0)
@@ -1048,6 +1062,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   CatchImage(#IMG_NAV_7, ?Nav7) : CatchImage(#IMG_NAV_7_ACT, ?Nav7Act)
   CatchImage(#IMG_NAV_8, ?Nav8) : CatchImage(#IMG_NAV_8_ACT, ?Nav8Act)
   CatchImage(#IMG_NAV_9, ?Nav9) : CatchImage(#IMG_NAV_9_ACT, ?Nav9Act)
+  If FileSize(gAppDir + "icons\d3001.png") > 0
+    LoadImage(#IMG_WELCOME, gAppDir + "icons\d3001.png")
+  EndIf
   InitFluentTheme()
   SetWindowColor(#WIN_MAIN, gColCanvas)
   
@@ -1057,6 +1074,15 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   CanvasGadget(#CANVAS_SIDEBAR, 0, 40, 200, 680)
   DrawFluentSidebar()
   
+  ; ============================================
+  ; WELCOME SCREEN (No active tab on startup)
+  ; ============================================
+  gWelcomeContainer = ContainerGadget(#PB_Any, 200, 40, 760, 680, #PB_Container_Borderless)
+  SetGadgetColor(gWelcomeContainer, #PB_Gadget_BackColor, gColCanvas)
+  CanvasGadget(#CANVAS_WELCOME, 0, 0, 760, 680)
+  DrawWelcomeScreen()
+  CloseGadgetList()
+  
   Define tmpLbl.i, tmpCard.i
   
   ; ============================================
@@ -1064,7 +1090,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   gPageContainers(0) = ContainerGadget(#PB_Any, 200, 40, 760, 680, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(0), #PB_Gadget_BackColor, gColCanvas)
-  CreatePageHeader(#PAD, 14, "Merge Video", "Combine multiple MP4 video parts sequentially without re-encoding.")
+  CreatePageHeader(#PAD, 14, "Merge Video", "Combine multiple MP4 video parts sequentially without re-encoding.", 510)
+  CanvasGadget(#BTN_MV_VIEW, #PAD + #CONTENT_W - 198, 20, 198, 28)
+  DrawMVViewSwitcher()
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
     CreateFluentCombo(#COMBO_MV_MODE, 12, 10, 130, 24)
@@ -1076,31 +1104,54 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentButton(#BTN_BROWSE, 626, 10, 82, 24, "Browse...", 1, gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 442)
-    CreateFluentTable(#LIST_VIDEOS, 12, 10, 660, 188, "#", 40, "File Name", "Duration / Size", 170)
-    CreateFluentButton(#BTN_MOVE_UP, 680, 74, 28, 28, Chr($25B2), 1, gColSurface)
-    CreateFluentButton(#BTN_MOVE_DOWN, 680, 108, 28, 28, Chr($25BC), 1, gColSurface)
-    CanvasGadget(#CANVAS_MV_TIMELINE, 12, 204, 696, 188)
-    CreateFluentButton(#BTN_SORT_AZ, 12, 404, 76, 26, "Sort A-Z", 1, gColSurface)
-    CreateFluentButton(#BTN_RELOAD_LIST, 96, 404, 70, 26, "Reload", 1, gColSurface)
-    CreateFluentButton(#BTN_REMOVE_ITEM, 174, 404, 72, 26, "Remove", 2, gColSurface)
-    CreateFluentButton(#BTN_MV_VIEW, 254, 404, 108, 26, "View: Both", 1, gColSurface)
-    TextGadget(#TXT_MV_SUMMARY, 370, 409, 336, 18, "0 files", #PB_Text_Right)
+  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 392)
+    ; Unified toolbar for List & Timeline
+    CreateFluentButton(#BTN_SORT_AZ, 12, 8, 76, 26, "Sort A-Z", 1, gColSurface)
+    CreateFluentButton(#BTN_RELOAD_LIST, 94, 8, 64, 26, "Reload", 1, gColSurface)
+    CreateFluentButton(#BTN_MOVE_UP, 166, 8, 28, 26, Chr($25B2), 1, gColSurface)
+    CreateFluentButton(#BTN_MOVE_DOWN, 198, 8, 28, 26, Chr($25BC), 1, gColSurface)
+    CreateFluentButton(#BTN_REMOVE_ITEM, 234, 8, 96, 26, "Remove Clip", 2, gColSurface)
+    TextGadget(#TXT_MV_SUMMARY, 338, 13, 370, 18, "0 files", #PB_Text_Right)
     SetGadgetColor(#TXT_MV_SUMMARY, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MV_SUMMARY, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MV_SUMMARY, FontID(gFontBodySm))
+    CreateFluentTable(#LIST_VIDEOS, 12, 42, 696, 136, "#", 40, "File Name", "Duration / Size", 170)
+    CanvasGadget(#CANVAS_MV_TIMELINE, 12, 186, 696, 198)
     DrawMVTimeline()
   CloseGadgetList()
   
-  CreateFluentCheckBox(#CHK_CUSTOM_SAVE, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
-  CreateFluentButton(#BTN_MERGE, #PAD, #BTN_Y, 140, #BH, "Start Merge", 0)
-  SetFluentButtonDisabled(#BTN_MERGE, #True)
-  ButtonGadget(#BTN_CANCEL_MERGE, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
+  ; Dedicated Audio Track Card (all audio controls grouped together)
+  tmpCard = CreateCard(#PAD, 516, #CONTENT_W, 68)
+    CreateFluentButton(#BTN_MV_ADD_AUDIO, 12, 9, 98, 26, "+ Add Music", 1, gColSurface)
+    CreateFluentButton(#BTN_MV_CLEAR_AUDIO, 116, 9, 64, 26, "Remove", 2, gColSurface)
+    SetFluentButtonDisabled(#BTN_MV_CLEAR_AUDIO, #True)
+    TextGadget(#TXT_MV_AUDIO_NAME, 188, 14, 206, 18, "No audio track")
+    SetGadgetColor(#TXT_MV_AUDIO_NAME, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MV_AUDIO_NAME, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MV_AUDIO_NAME, FontID(gFontBodySm))
+    TextGadget(#TXT_MV_FADEIN_LBL, 400, 14, 46, 18, "Fade In:")
+    SetGadgetColor(#TXT_MV_FADEIN_LBL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MV_FADEIN_LBL, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MV_FADEIN_LBL, FontID(gFontBodySm))
+    CreateFluentInput(#STR_MV_FADEIN, 448, 10, 46, 24, "0.0", 0, gColSurface)
+    DisableGadget(#STR_MV_FADEIN, #True)
+    TextGadget(#TXT_MV_FADEOUT_LBL, 502, 14, 54, 18, "Fade Out:")
+    SetGadgetColor(#TXT_MV_FADEOUT_LBL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MV_FADEOUT_LBL, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MV_FADEOUT_LBL, FontID(gFontBodySm))
+    CreateFluentInput(#STR_MV_FADEOUT, 558, 10, 46, 24, "0.0", 0, gColSurface)
+    DisableGadget(#STR_MV_FADEOUT, #True)
+    TextGadget(#TXT_MV_FADE_UNIT, 610, 14, 98, 18, "s (drag handles)")
+    SetGadgetColor(#TXT_MV_FADE_UNIT, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MV_FADE_UNIT, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MV_FADE_UNIT, FontID(gFontBodySm))
+    CreateFluentCheckBox(#CHK_MV_MUTE, 12, 41, 290, 22, "Mute original video audio (silent output)", gColSurface)
+  CloseGadgetList()
+  UpdateMVAudioControls()
+  
+  ; Sticky Footer Action Bar
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE, #PAD, 602, 340, 22, "Save to custom folder (default: source folder)", gColCanvas)
+  ButtonGadget(#BTN_CANCEL_MERGE, #PAD + #CONTENT_W - 252, 596, 86, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_MERGE, #True)
-  CreateFluentButton(#BTN_OPEN_FOLDER_MERGE, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder", 1)
+  CreateFluentButton(#BTN_OPEN_FOLDER_MERGE, #PAD + #CONTENT_W - 270, 596, #OF_W, #BH, "Open Folder", 1)
   HideGadget(#BTN_OPEN_FOLDER_MERGE, #True)
+  CreateFluentButton(#BTN_MERGE, #PAD + #CONTENT_W - 156, 596, 156, #BH, "Start Merge", 0)
+  SetFluentButtonDisabled(#BTN_MERGE, #True)
   CreateFluentProgress(#PROG_MERGE, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_MERGE, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a folder containing MP4 video parts.")
   SetGadgetColor(#TXT_STATUS_MERGE, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_MERGE, FontID(gFontBodySm))
   CloseGadgetList()
+  HideGadget(gPageContainers(0), #True)
   
   ; ============================================
   ; PAGE 1: VIDEO SIZE
@@ -1789,6 +1840,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     ev = WaitWindowEvent()
     Select ev
       Case #PB_Event_CloseWindow
+        StopMVProbe()
+        StopMVAudioProbe()
+        CleanupMVGrabCursor()
         CutStopPlayback(#False)
         StopCutPreviewWorker()
         CleanupTranscribe()
@@ -1872,6 +1926,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
       Case #PB_Event_Timer
         If EventTimer() = #TIMER_MV_PROBE
           HandleMVProbeTimer()
+        ElseIf EventTimer() = #TIMER_MV_AUDIO
+          HandleMVAudioProbeTimer()
         ElseIf EventTimer() = #TIMER_CUT_PREVIEW
           HandleCutPreviewTimer()
         ElseIf EventTimer() = #TIMER_CUT_PLAY
@@ -1928,10 +1984,21 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #BTN_REMOVE_ITEM : If evT = #PB_EventType_LeftClick : RemoveSelectedItem() : EndIf
           Case #BTN_RELOAD_LIST : If evT = #PB_EventType_LeftClick : ReloadFolder() : EndIf
           Case #BTN_SORT_AZ : If evT = #PB_EventType_LeftClick : DoSortToggle() : EndIf
-          Case #BTN_MV_VIEW : If evT = #PB_EventType_LeftClick : ToggleMVViewMode() : EndIf
+          Case #BTN_MV_VIEW : HandleMVViewSwitcherEvent(evT)
+          Case #BTN_MV_ADD_AUDIO : If evT = #PB_EventType_LeftClick : SelectMVAudioTrack() : EndIf
+          Case #BTN_MV_CLEAR_AUDIO : If evT = #PB_EventType_LeftClick : ClearMVAudioTrack() : EndIf
+          Case #STR_MV_FADEIN
+            If evT = #PB_EventType_Change Or evT = #PB_EventType_LostFocus : OnMVFadeInputChange(#True, Bool(evT = #PB_EventType_LostFocus)) : EndIf
+          Case #STR_MV_FADEOUT
+            If evT = #PB_EventType_Change Or evT = #PB_EventType_LostFocus : OnMVFadeInputChange(#False, Bool(evT = #PB_EventType_LostFocus)) : EndIf
           Case #CANVAS_MV_TIMELINE : HandleMVTimelineEvent(evT)
           Case #LIST_VIDEOS
             If evT = #PB_EventType_LeftClick
+              Define lSel = FluentTableGetSelected(#LIST_VIDEOS)
+              gMVSelAnchor = lSel
+              gMVSelStart = lSel
+              gMVSelEnd = lSel
+              ScrollMVTimelineToClip(lSel)
               DrawMVTimeline()
             ElseIf evT = #PB_EventType_LeftDoubleClick
               PlaySelectedVideo()
