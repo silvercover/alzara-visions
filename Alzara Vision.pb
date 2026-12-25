@@ -156,8 +156,11 @@ Enumeration Gadgets
   ; --- Merge Audio Tab ---
   #COMBO_MA_MODE
   #STR_MA_FOLDER
+  #TXT_MA_SUMMARY
   #BTN_MA_BROWSE
   #LIST_MA_FILES
+  #CANVAS_MA_TIMELINE
+  #BTN_MA_VIEW
   #BTN_MA_MOVE_UP
   #BTN_MA_MOVE_DOWN
   #BTN_MA_REMOVE_ITEM
@@ -272,6 +275,7 @@ EndEnumeration
 #TIMER_CUT_PREVIEW = 2
 #TIMER_CUT_PLAY = 3
 #TIMER_MV_AUDIO = 4
+#TIMER_MA_PROBE = 5
 
 Enumeration Images
   #IMG_TAB_VIDEO
@@ -1386,7 +1390,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; ============================================
   gPageContainers(4) = ContainerGadget(#PB_Any, 200, 40, 760, 680, #PB_Container_Borderless)
   SetGadgetColor(gPageContainers(4), #PB_Gadget_BackColor, gColCanvas)
-  CreatePageHeader(#PAD, 14, "Merge Audio", "Combine multiple audio tracks into MP3, OGG, WAV, FLAC, and more.")
+  CreatePageHeader(#PAD, 14, "Merge Audio", "Combine multiple audio tracks into MP3, OGG, WAV, FLAC, and more.", 510)
+  CanvasGadget(#BTN_MA_VIEW, #PAD + #CONTENT_W - 198, 20, 198, 28)
+  DrawMAViewSwitcher()
   
   tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
     CreateFluentCombo(#COMBO_MA_MODE, 12, 10, 130, 24)
@@ -1398,14 +1404,25 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentButton(#BTN_MA_BROWSE, 626, 10, 82, 24, "Browse...", 1, gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 442)
-    CreateFluentTable(#LIST_MA_FILES, 12, 10, 660, 384, "#", 40, "File Name", "Size", 120)
-    CreateFluentButton(#BTN_MA_MOVE_UP, 680, 168, 28, 28, Chr($25B2), 1, gColSurface)
-    CreateFluentButton(#BTN_MA_MOVE_DOWN, 680, 202, 28, 28, Chr($25BC), 1, gColSurface)
-    
-    tmpLbl = TextGadget(#PB_Any, 12, 408, 88, 18, "Output Format:")
+  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 392)
+    ; Unified toolbar for List & Timeline
+    CreateFluentButton(#BTN_MA_SORT_AZ, 12, 8, 76, 26, "Sort A-Z", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_RELOAD_LIST, 94, 8, 64, 26, "Reload", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_MOVE_UP, 166, 8, 28, 26, Chr($25B2), 1, gColSurface)
+    CreateFluentButton(#BTN_MA_MOVE_DOWN, 198, 8, 28, 26, Chr($25BC), 1, gColSurface)
+    CreateFluentButton(#BTN_MA_REMOVE_ITEM, 234, 8, 96, 26, "Remove Clip", 2, gColSurface)
+    TextGadget(#TXT_MA_SUMMARY, 338, 13, 370, 18, "0 files", #PB_Text_Right)
+    SetGadgetColor(#TXT_MA_SUMMARY, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MA_SUMMARY, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MA_SUMMARY, FontID(gFontBodySm))
+    CreateFluentTable(#LIST_MA_FILES, 12, 42, 696, 176, "#", 40, "File Name", "Duration / Size", 170)
+    CanvasGadget(#CANVAS_MA_TIMELINE, 12, 226, 696, 158)
+    DrawMATimeline()
+  CloseGadgetList()
+  
+  ; Output Format & Bitrate Card
+  tmpCard = CreateCard(#PAD, 516, #CONTENT_W, 56)
+    tmpLbl = TextGadget(#PB_Any, 12, 19, 90, 18, "Output Format:")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
-    CreateFluentCombo(#COMBO_MA_FORMAT, 102, 404, 155, 25)
+    CreateFluentCombo(#COMBO_MA_FORMAT, 104, 15, 160, 25)
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "MP3 (.mp3)")
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "OGG (.ogg)")
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "M4A (.m4a)")
@@ -1416,9 +1433,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "WMA (.wma)")
     SetGadgetState(#COMBO_MA_FORMAT, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 272, 408, 44, 18, "Bitrate:")
+    tmpLbl = TextGadget(#PB_Any, 284, 19, 48, 18, "Bitrate:")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
-    CreateFluentCombo(#COMBO_MA_BITRATE, 320, 404, 96, 25)
+    CreateFluentCombo(#COMBO_MA_BITRATE, 334, 15, 100, 25)
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "Auto")
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "128k")
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "192k")
@@ -1426,18 +1443,18 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "320k")
     SetGadgetState(#COMBO_MA_BITRATE, 2)
     
-    CreateFluentButton(#BTN_MA_SORT_AZ, 480, 404, 74, 26, "Sort A-Z", 1, gColSurface)
-    CreateFluentButton(#BTN_MA_RELOAD_LIST, 560, 404, 70, 26, "Reload", 1, gColSurface)
-    CreateFluentButton(#BTN_MA_REMOVE_ITEM, 636, 404, 72, 26, "Remove", 2, gColSurface)
+    tmpLbl = TextGadget(#PB_Any, 448, 19, 260, 18, "Shift+Click to select range  •  Drag to reorder", #PB_Text_Right)
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
   CloseGadgetList()
   
-  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_MA, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
-  CreateFluentButton(#BTN_MA_MERGE, #PAD, #BTN_Y, 140, #BH, "Start Merge", 0)
-  SetFluentButtonDisabled(#BTN_MA_MERGE, #True)
-  ButtonGadget(#BTN_CANCEL_MA, #PAD + 148, #BTN_Y, 90, #BH, "Cancel")
+  ; Sticky Footer Action Bar
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_MA, #PAD, 602, 340, 22, "Save to custom folder (default: source folder)", gColCanvas)
+  ButtonGadget(#BTN_CANCEL_MA, #PAD + #CONTENT_W - 252, 596, 86, #BH, "Cancel")
   HideGadget(#BTN_CANCEL_MA, #True)
-  CreateFluentButton(#BTN_OPEN_FOLDER_MA, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder", 1)
+  CreateFluentButton(#BTN_OPEN_FOLDER_MA, #PAD + #CONTENT_W - 270, 596, #OF_W, #BH, "Open Folder", 1)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True)
+  CreateFluentButton(#BTN_MA_MERGE, #PAD + #CONTENT_W - 156, 596, 156, #BH, "Start Merge", 0)
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #True)
   CreateFluentProgress(#PROG_MA, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
   TextGadget(#TXT_STATUS_MA, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Select a folder or drop audio files.")
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_MA, FontID(gFontBodySm))
@@ -1842,6 +1859,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
       Case #PB_Event_CloseWindow
         StopMVProbe()
         StopMVAudioProbe()
+        StopMAProbe()
         CleanupMVGrabCursor()
         CutStopPlayback(#False)
         StopCutPreviewWorker()
@@ -1928,6 +1946,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
           HandleMVProbeTimer()
         ElseIf EventTimer() = #TIMER_MV_AUDIO
           HandleMVAudioProbeTimer()
+        ElseIf EventTimer() = #TIMER_MA_PROBE
+          HandleMAProbeTimer()
         ElseIf EventTimer() = #TIMER_CUT_PREVIEW
           HandleCutPreviewTimer()
         ElseIf EventTimer() = #TIMER_CUT_PLAY
@@ -2131,8 +2151,17 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #BTN_MA_REMOVE_ITEM : If evT = #PB_EventType_LeftClick : RemoveSelectedAudioItem() : EndIf
           Case #BTN_MA_RELOAD_LIST : If evT = #PB_EventType_LeftClick : ReloadAudioFolder() : EndIf
           Case #BTN_MA_SORT_AZ : If evT = #PB_EventType_LeftClick : DoAudioSortToggle() : EndIf
+          Case #BTN_MA_VIEW : HandleMAViewSwitcherEvent(evT)
+          Case #CANVAS_MA_TIMELINE : HandleMATimelineEvent(evT)
           Case #LIST_MA_FILES
-            If evT = #PB_EventType_LeftDoubleClick
+            If evT = #PB_EventType_LeftClick
+              Define maSel = FluentTableGetSelected(#LIST_MA_FILES)
+              gMASelAnchor = maSel
+              gMASelStart = maSel
+              gMASelEnd = maSel
+              ScrollMATimelineToClip(maSel)
+              DrawMATimeline()
+            ElseIf evT = #PB_EventType_LeftDoubleClick
               PlaySelectedAudio()
             EndIf
           
