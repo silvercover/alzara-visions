@@ -16,11 +16,15 @@ Global gMASortAscending = #True
 
 ; --- Timeline & Waveform Clip Metadata State ---
 #MA_WAVE_SAMPLES = 400
+#MA_SILENCE_PREFIX = "__ALZARA_SILENCE__:"
 
 Structure MAClipInfo
   durationSec.d
+  fadeIn.d
+  fadeOut.d
   probed.b
   loading.b
+  isSilence.b
   waveCount.i
   wave.f[#MA_WAVE_SAMPLES]
 EndStructure
@@ -45,8 +49,28 @@ Global gMASelAnchor = -1
 Global gMASelStart = -1
 Global gMASelEnd = -1
 
+; --- Fade In/Out State ---
+Global gMAFadeDrag.i = 0       ; 0=none, 1=fade in, 2=fade out
+Global gMAFadeDragClip.i = -1
+Global gMAFadeHover.i = 0      ; 0=none, 1=fade in, 2=fade out
+Global gMAFadeHoverClip.i = -1
+Global gMAUpdatingFadeInput.b = #False
+Global gMATrackY.d = 0
+Global gMATrackH.d = 0
+
+; --- Silence Clip State ---
+Global gMASilenceNextId = 1
+Global gMASilenceResizeSide.i = 0   ; 0=none, 1=left, 2=right
+Global gMASilenceResizeClip.i = -1
+Global gMASilenceResizeStartX.i = 0
+Global gMASilenceResizeStartDur.d = 0.0
+Global gMASilenceResizePxPerSec.d = 40.0
+Global gMASilenceHoverSide.i = 0
+Global gMASilenceHoverClip.i = -1
+
 ; --- Cursor State ---
 Global gMAGrabCursorActive.b = #False
+Global gMACursorType.i = #PB_Cursor_Default
 
 ; --- Async Probe State ---
 Global gMAProbeProc.i = 0
@@ -62,6 +86,13 @@ Declare StopMAProbe()
 Declare StartMAProbeNext()
 Declare DrawMAViewSwitcher()
 Declare SetMAViewMode(mode)
+Declare ClampMAClipFades(idx)
+Declare UpdateMAFadeControls()
+Declare AddMASilenceClip()
+Declare EditMASilenceClip(idx)
+Declare.s FormatMASilenceMs(sec.d)
+Declare.s MAClipDisplayName(filePath.s)
+Declare ScrollMATimelineToClip(idx)
 
 ; =====================================================================
 ; Supported audio extensions
@@ -149,7 +180,38 @@ Procedure ResetAudioSortButton()
   EndIf
 EndProcedure
 
+Procedure IsMASilenceClip(filePath.s)
+  If Left(filePath, Len(#MA_SILENCE_PREFIX)) = #MA_SILENCE_PREFIX
+    ProcedureReturn #True
+  EndIf
+  ProcedureReturn #False
+EndProcedure
+
+Procedure.s FormatMASilenceMs(sec.d)
+  Protected ms.q = Int(Round(sec * 1000.0, #PB_Round_Nearest))
+  If ms < 0 : ms = 0 : EndIf
+  ProcedureReturn Str(ms) + " ms"
+EndProcedure
+
+Procedure.s MAClipDisplayName(filePath.s)
+  If IsMASilenceClip(filePath)
+    Protected dur.d = 0.0
+    If FindMapElement(gMAClips(), filePath)
+      dur = gMAClips()\durationSec
+    EndIf
+    ProcedureReturn "Silence (" + FormatMASilenceMs(dur) + ")"
+  EndIf
+  ProcedureReturn GetFilePart(filePath)
+EndProcedure
+
 Procedure.s MAClipMetaStr(filePath.s)
+  If IsMASilenceClip(filePath)
+    Protected sDur.d = 0.0
+    If FindMapElement(gMAClips(), filePath)
+      sDur = gMAClips()\durationSec
+    EndIf
+    ProcedureReturn FormatMASilenceMs(sDur) + "  •  Silence"
+  EndIf
   Protected fSize.q = FileSize(filePath)
   If FindMapElement(gMAClips(), filePath) And gMAClips()\durationSec > 0.0
     ProcedureReturn FormatMVDuration(gMAClips()\durationSec) + "  •  " + FileSizeStr(fSize)
@@ -161,20 +223,27 @@ Procedure UpdateMASummary()
   If Not IsGadget(#TXT_MA_SUMMARY) : ProcedureReturn : EndIf
   Protected i, totalBytes.q = 0, fSize.q
   Protected totalDur.d = 0.0, durCount = 0
+  Protected silCount = 0
   For i = 0 To gMAFileCount - 1
-    fSize = FileSize(gMAFiles(i))
-    If fSize > 0 : totalBytes + fSize : EndIf
+    If IsMASilenceClip(gMAFiles(i))
+      silCount + 1
+    Else
+      fSize = FileSize(gMAFiles(i))
+      If fSize > 0 : totalBytes + fSize : EndIf
+    EndIf
     If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\durationSec > 0.0
       totalDur + gMAClips()\durationSec
       durCount + 1
     EndIf
   Next
+  Protected label.s = Str(gMAFileCount - silCount) + " file(s)"
+  If silCount > 0 : label + " + " + Str(silCount) + " silence" : EndIf
   If gMAFileCount = 0
     SetGadgetText(#TXT_MA_SUMMARY, "0 files")
   ElseIf durCount > 0
-    SetGadgetText(#TXT_MA_SUMMARY, Str(gMAFileCount) + " file(s) • " + FormatMVDuration(totalDur) + " (" + FileSizeStr(totalBytes) + ")")
+    SetGadgetText(#TXT_MA_SUMMARY, label + " • " + FormatMVDuration(totalDur) + " (" + FileSizeStr(totalBytes) + ")")
   Else
-    SetGadgetText(#TXT_MA_SUMMARY, Str(gMAFileCount) + " file(s) (" + FileSizeStr(totalBytes) + ")")
+    SetGadgetText(#TXT_MA_SUMMARY, label + " (" + FileSizeStr(totalBytes) + ")")
   EndIf
 EndProcedure
 
@@ -182,7 +251,7 @@ Procedure RebuildAudioList()
   Protected i
   FluentTableClear(#LIST_MA_FILES)
   For i = 0 To gMAFileCount - 1
-    FluentTableAddRow(#LIST_MA_FILES, Str(i + 1), GetFilePart(gMAFiles(i)), MAClipMetaStr(gMAFiles(i)))
+    FluentTableAddRow(#LIST_MA_FILES, Str(i + 1), MAClipDisplayName(gMAFiles(i)), MAClipMetaStr(gMAFiles(i)))
   Next
   DrawFluentTable(#LIST_MA_FILES)
   UpdateMASummary()
@@ -192,9 +261,9 @@ EndProcedure
 Procedure SwapAudioListItems(idxA, idxB)
   If idxA < 0 Or idxA >= gMAFileCount : ProcedureReturn : EndIf
   If idxB < 0 Or idxB >= gMAFileCount : ProcedureReturn : EndIf
-  FluentTableSetCell(#LIST_MA_FILES, idxA, 1, GetFilePart(gMAFiles(idxA)))
+  FluentTableSetCell(#LIST_MA_FILES, idxA, 1, MAClipDisplayName(gMAFiles(idxA)))
   FluentTableSetCell(#LIST_MA_FILES, idxA, 2, MAClipMetaStr(gMAFiles(idxA)))
-  FluentTableSetCell(#LIST_MA_FILES, idxB, 1, GetFilePart(gMAFiles(idxB)))
+  FluentTableSetCell(#LIST_MA_FILES, idxB, 1, MAClipDisplayName(gMAFiles(idxB)))
   FluentTableSetCell(#LIST_MA_FILES, idxB, 2, MAClipMetaStr(gMAFiles(idxB)))
   DrawMATimeline()
 EndProcedure
@@ -235,7 +304,7 @@ Procedure StartMAProbeNext()
   
   Protected i, targetPath.s = ""
   For i = 0 To gMAFileCount - 1
-    If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\probed = #False
+    If Not IsMASilenceClip(gMAFiles(i)) And FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\probed = #False
       targetPath = gMAFiles(i)
       Break
     EndIf
@@ -274,6 +343,75 @@ Procedure StartMAProbeNext()
   EndIf
 EndProcedure
 
+Procedure ClampMAClipFades(idx)
+  If idx < 0 Or idx >= gMAFileCount : ProcedureReturn : EndIf
+  If Not FindMapElement(gMAClips(), gMAFiles(idx)) : ProcedureReturn : EndIf
+  Protected dur.d = gMAClips()\durationSec
+  If gMAClips()\fadeIn < 0.0 : gMAClips()\fadeIn = 0.0 : EndIf
+  If gMAClips()\fadeOut < 0.0 : gMAClips()\fadeOut = 0.0 : EndIf
+  If dur > 0.0
+    If gMAClips()\fadeIn > dur : gMAClips()\fadeIn = dur : EndIf
+    If gMAClips()\fadeOut > dur : gMAClips()\fadeOut = dur : EndIf
+    If gMAClips()\fadeIn + gMAClips()\fadeOut > dur
+      Protected remain.d = dur - gMAClips()\fadeIn
+      If remain < 0.0 : remain = 0.0 : EndIf
+      gMAClips()\fadeOut = remain
+    EndIf
+  EndIf
+EndProcedure
+
+Procedure UpdateMAFadeControls()
+  If Not IsGadget(#STR_MA_FADEIN) : ProcedureReturn : EndIf
+  Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
+  Protected multiSel = Bool(gMASelStart >= 0 And gMASelEnd > gMASelStart And gMASelStart < gMAFileCount)
+  Protected isSil = Bool(sel >= 0 And sel < gMAFileCount And IsMASilenceClip(gMAFiles(sel)))
+  Protected hasSel = Bool(sel >= 0 And sel < gMAFileCount And Not multiSel And Not isSil)
+  
+  DisableGadget(#STR_MA_FADEIN, Bool(Not hasSel))
+  DisableGadget(#STR_MA_FADEOUT, Bool(Not hasSel))
+  
+  If hasSel And FindMapElement(gMAClips(), gMAFiles(sel))
+    gMAUpdatingFadeInput = #True
+    SetGadgetText(#STR_MA_FADEIN, MVFadeStr(gMAClips()\fadeIn))
+    SetGadgetText(#STR_MA_FADEOUT, MVFadeStr(gMAClips()\fadeOut))
+    gMAUpdatingFadeInput = #False
+  Else
+    gMAUpdatingFadeInput = #True
+    SetGadgetText(#STR_MA_FADEIN, "0.0")
+    SetGadgetText(#STR_MA_FADEOUT, "0.0")
+    gMAUpdatingFadeInput = #False
+  EndIf
+EndProcedure
+
+Procedure OnMAFadeInputChange(isFadeIn.b, normalize.b)
+  If gMAUpdatingFadeInput : ProcedureReturn : EndIf
+  Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
+  If sel < 0 Or sel >= gMAFileCount : ProcedureReturn : EndIf
+  If Not FindMapElement(gMAClips(), gMAFiles(sel)) : ProcedureReturn : EndIf
+  Protected txt.s
+  If isFadeIn
+    txt = Trim(GetGadgetText(#STR_MA_FADEIN))
+  Else
+    txt = Trim(GetGadgetText(#STR_MA_FADEOUT))
+  EndIf
+  txt = ReplaceString(txt, ",", ".")
+  Protected v.d = ValD(txt)
+  If v < 0.0 : v = 0.0 : EndIf
+  If isFadeIn
+    gMAClips(gMAFiles(sel))\fadeIn = v
+  Else
+    gMAClips(gMAFiles(sel))\fadeOut = v
+  EndIf
+  ClampMAClipFades(sel)
+  If normalize
+    gMAUpdatingFadeInput = #True
+    SetGadgetText(#STR_MA_FADEIN, MVFadeStr(gMAClips(gMAFiles(sel))\fadeIn))
+    SetGadgetText(#STR_MA_FADEOUT, MVFadeStr(gMAClips(gMAFiles(sel))\fadeOut))
+    gMAUpdatingFadeInput = #False
+  EndIf
+  DrawMATimeline()
+EndProcedure
+
 Procedure QueueMAProbe()
   Protected i
   Protected NewMap active.b()
@@ -281,7 +419,15 @@ Procedure QueueMAProbe()
     active(gMAFiles(i)) = #True
     If Not FindMapElement(gMAClips(), gMAFiles(i))
       gMAClips(gMAFiles(i))\durationSec = 0.0
-      gMAClips(gMAFiles(i))\probed = #False
+      gMAClips(gMAFiles(i))\fadeIn = 0.0
+      gMAClips(gMAFiles(i))\fadeOut = 0.0
+      If IsMASilenceClip(gMAFiles(i))
+        gMAClips(gMAFiles(i))\isSilence = #True
+        gMAClips(gMAFiles(i))\probed = #True
+      Else
+        gMAClips(gMAFiles(i))\isSilence = #False
+        gMAClips(gMAFiles(i))\probed = #False
+      EndIf
       gMAClips(gMAFiles(i))\loading = #False
       gMAClips(gMAFiles(i))\waveCount = 0
     EndIf
@@ -385,9 +531,11 @@ Procedure HandleMAProbeTimer()
   Protected i
   For i = 0 To gMAFileCount - 1
     If gMAFiles(i) = gMAProbePath
+      ClampMAClipFades(i)
       FluentTableSetCell(#LIST_MA_FILES, i, 2, MAClipMetaStr(gMAFiles(i)))
     EndIf
   Next
+  UpdateMAFadeControls()
   UpdateMASummary()
   DrawMATimeline()
   
@@ -400,21 +548,23 @@ EndProcedure
 ; =====================================================================
 ; Timeline Rendering & Interaction
 ; =====================================================================
-Procedure SetMATimelineCursor(grabbing.b)
+Procedure SetMATimelineCursor(grabbing.b, cursorType.i = #PB_Cursor_Default)
   If Not IsGadget(#CANVAS_MA_TIMELINE) : ProcedureReturn : EndIf
   If grabbing
     Protected hCur.i = EnsureMVGrabCursor()
     If hCur
       If Not gMAGrabCursorActive
         gMAGrabCursorActive = #True
+        gMACursorType = -1
         SetGadgetAttribute(#CANVAS_MA_TIMELINE, #PB_Canvas_CustomCursor, hCur)
       EndIf
       ProcedureReturn
     EndIf
   EndIf
-  If gMAGrabCursorActive
+  If gMAGrabCursorActive Or gMACursorType <> cursorType
     gMAGrabCursorActive = #False
-    SetGadgetAttribute(#CANVAS_MA_TIMELINE, #PB_Canvas_Cursor, #PB_Cursor_Default)
+    gMACursorType = cursorType
+    SetGadgetAttribute(#CANVAS_MA_TIMELINE, #PB_Canvas_Cursor, cursorType)
   EndIf
 EndProcedure
 
@@ -433,6 +583,8 @@ Procedure DrawMATimeline()
   Protected trackTop = rulerH + 8
   Protected trackH = h - trackTop - scrollH - 6
   If trackH < 48 : trackH = 48 : EndIf
+  gMATrackY = trackTop
+  gMATrackH = trackH
   
   Protected selIdx = FluentTableGetSelected(#LIST_MA_FILES)
   Protected i
@@ -458,9 +610,9 @@ Procedure DrawMATimeline()
   
   Protected availW.d = w - padX * 2 - (gMAFileCount - 1) * gap
   If availW < 100 : availW = 100 : EndIf
-  Protected minClipW.d = 108.0, maxClipW.d = 260.0
-  If gMAViewMode = 1 : minClipW = 132.0 : maxClipW = 320.0 : EndIf
+  Protected minClipW.d = 68.0, minSilW.d = 76.0, maxClipW.d = 1800.0
   
+  ; Proportional clip widths: longer clips are visibly wider, short clips stay usable
   Protected curX.d = padX
   For i = 0 To gMAFileCount - 1
     Protected d.d = 10.0
@@ -468,7 +620,9 @@ Procedure DrawMATimeline()
       d = gMAClips()\durationSec
     EndIf
     Protected cw.d = (d / estTotalDur) * availW
-    If cw < minClipW : cw = minClipW : EndIf
+    Protected minW.d = minClipW
+    If IsMASilenceClip(gMAFiles(i)) : minW = minSilW : EndIf
+    If cw < minW : cw = minW : EndIf
     If cw > maxClipW : cw = maxClipW : EndIf
     gMAClipX(i) = curX
     gMAClipW(i) = cw
@@ -531,64 +685,244 @@ Procedure DrawMATimeline()
           Protected isSel = Bool((gMASelStart >= 0 And gMASelEnd >= gMASelStart And i >= gMASelStart And i <= gMASelEnd) Or i = selIdx)
           Protected isHov = Bool(i = gMAHoverClip)
           Protected isDragged = Bool(gMADragActive And i = gMADragIdx)
+          Protected isSilClip = IsMASilenceClip(gMAFiles(i))
           
-          ; Clip card body (emerald audio theme matching Merge Video's audio lane)
-          AddRoundRectPath(cx + 0.5, trackTop + 0.5, cwDraw - 1, trackH - 1, 6)
-          If isDragged
-            VectorSourceColor(RGBA(187, 247, 208, 175))
-          ElseIf isSel
-            VectorSourceColor(RGBA(209, 250, 229, 255))
-          ElseIf isHov
-            VectorSourceColor(RGBA(220, 252, 231, 255))
-          Else
-            VectorSourceColor(RGBA(236, 253, 245, 255))
-          EndIf
-          FillPath()
-          
-          ; Footer strip inside card for clean filename readability
-          Protected footerH = 24
-          Protected waveTop.d = trackTop + 24
-          Protected waveH.d = trackH - 24 - footerH
-          If waveH < 18 : waveH = 18 : EndIf
-          
-          ; Waveform bars
-          If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\waveCount > 0 And Not gMAClips()\loading And cwDraw > 16
-            SaveVectorState()
-            AddRoundRectPath(cx + 3, waveTop, cwDraw - 6, waveH, 3)
-            ClipPath()
+          If isSilClip
+            ; Distinct warm amber/orange silence clip card
+            AddRoundRectPath(cx + 0.5, trackTop + 0.5, cwDraw - 1, trackH - 1, 6)
+            If isDragged
+              VectorSourceColor(RGBA(253, 230, 138, 185))
+            ElseIf isSel
+              VectorSourceColor(RGBA(252, 211, 77, 255))
+            ElseIf isHov
+              VectorSourceColor(RGBA(253, 230, 138, 255))
+            Else
+              VectorSourceColor(RGBA(254, 243, 199, 255))
+            EndIf
+            FillPath()
             
-            Protected wCount = gMAClips()\waveCount
-            Protected waveMidY.d = waveTop + waveH / 2.0
-            Protected waveMaxH.d = waveH * 0.44
-            Protected barStep.d = 3.0
-            Protected numBars = Int((cwDraw - 10) / barStep)
-            If numBars < 1 : numBars = 1 : EndIf
-            Protected bi, bIdx
-            For bi = 0 To numBars - 1
-              bIdx = Int((bi * wCount) / numBars)
-              If bIdx >= wCount : bIdx = wCount - 1 : EndIf
-              Protected amp.d = gMAClips()\wave[bIdx]
-              Protected bx.d = cx + 5 + bi * barStep
-              Protected bh.d = amp * waveMaxH * 2.0
-              If bh < 2.0 : bh = 2.0 : EndIf
-              VectorSourceColor(RGBA(5, 150, 105, 210))
-              AddPathBox(bx, waveMidY - bh / 2.0, 2.0, bh)
-              FillPath()
-            Next
+            ; Subtle diagonal stripes + flat center line to visually indicate silence
+            SaveVectorState()
+            AddRoundRectPath(cx + 3, trackTop + 22, cwDraw - 6, trackH - 46, 3)
+            ClipPath()
+            Protected stripeX.d = cx - trackH
+            VectorSourceColor(RGBA(217, 119, 6, 32))
+            While stripeX < cx + cwDraw + trackH
+              MovePathCursor(stripeX, trackTop + trackH)
+              AddPathLine(stripeX + trackH, trackTop)
+              StrokePath(2.0)
+              stripeX + 14.0
+            Wend
+            ; Flat dashed quiet line across center
+            MovePathCursor(cx + 12, trackTop + trackH * 0.52)
+            AddPathLine(cx + cwDraw - 12, trackTop + trackH * 0.52)
+            VectorSourceColor(RGBA(180, 83, 9, 130))
+            DashPath(1.5, 4.0)
             RestoreVectorState()
-          EndIf
-          
-          ; Card border
-          AddRoundRectPath(cx + 0.5, trackTop + 0.5, cwDraw - 1, trackH - 1, 6)
-          If isSel
-            VectorSourceColor(VCol(gColPrimary))
-            StrokePath(2.0)
-          ElseIf isHov
-            VectorSourceColor(RGBA(4, 120, 87, 255))
-            StrokePath(1.5)
-          Else
-            VectorSourceColor(RGBA(16, 185, 129, 255))
+            
+            ; Silence clip border
+            AddRoundRectPath(cx + 0.5, trackTop + 0.5, cwDraw - 1, trackH - 1, 6)
+            If isSel
+              VectorSourceColor(VCol(gColPrimary))
+              StrokePath(2.0)
+            ElseIf isHov
+              VectorSourceColor(RGBA(180, 83, 9, 255))
+              StrokePath(1.8)
+            Else
+              VectorSourceColor(RGBA(217, 119, 6, 255))
+              StrokePath(1.5)
+            EndIf
+            
+            ; Left & Right resize handle pills (always visible so users can drag to resize)
+            Protected rhH.d = 32.0
+            Protected rhW.d = 6.0
+            Protected rhY.d = trackTop + (trackH - rhH) / 2.0
+            Protected lActive.b = Bool((gMASilenceResizeSide = 1 And gMASilenceResizeClip = i) Or (gMASilenceHoverSide = 1 And gMASilenceHoverClip = i))
+            Protected rActive.b = Bool((gMASilenceResizeSide = 2 And gMASilenceResizeClip = i) Or (gMASilenceHoverSide = 2 And gMASilenceHoverClip = i))
+            
+            ; Left resize handle
+            Protected lW.d = rhW
+            If lActive : lW = 8.0 : EndIf
+            AddRoundRectPath(cx + 2, rhY, lW, rhH, 3)
+            If lActive
+              VectorSourceColor(VCol(gColPrimary))
+            Else
+              VectorSourceColor(RGBA(217, 119, 6, 235))
+            EndIf
+            FillPath()
+            MovePathCursor(cx + 2 + lW / 2.0, rhY + 8)
+            AddPathLine(cx + 2 + lW / 2.0, rhY + rhH - 8)
+            VectorSourceColor(RGBA(255, 255, 255, 230))
             StrokePath(1.2)
+            
+            ; Right resize handle
+            Protected rW.d = rhW
+            If rActive : rW = 8.0 : EndIf
+            AddRoundRectPath(cx + cwDraw - 2 - rW, rhY, rW, rhH, 3)
+            If rActive
+              VectorSourceColor(VCol(gColPrimary))
+            Else
+              VectorSourceColor(RGBA(217, 119, 6, 235))
+            EndIf
+            FillPath()
+            MovePathCursor(cx + cwDraw - 2 - rW / 2.0, rhY + 8)
+            AddPathLine(cx + cwDraw - 2 - rW / 2.0, rhY + rhH - 8)
+            VectorSourceColor(RGBA(255, 255, 255, 230))
+            StrokePath(1.2)
+          Else
+            ; Clip card body (emerald audio theme matching Merge Video's audio lane)
+            AddRoundRectPath(cx + 0.5, trackTop + 0.5, cwDraw - 1, trackH - 1, 6)
+            If isDragged
+              VectorSourceColor(RGBA(187, 247, 208, 175))
+            ElseIf isSel
+              VectorSourceColor(RGBA(209, 250, 229, 255))
+            ElseIf isHov
+              VectorSourceColor(RGBA(220, 252, 231, 255))
+            Else
+              VectorSourceColor(RGBA(236, 253, 245, 255))
+            EndIf
+            FillPath()
+            
+            ; Footer strip inside card for clean filename readability
+            Protected footerH = 24
+            Protected waveTop.d = trackTop + 24
+            Protected waveH.d = trackH - 24 - footerH
+            If waveH < 18 : waveH = 18 : EndIf
+            
+            ; Waveform bars + Fade-in/Fade-out envelope & shaded triangles
+            Protected clipDurDraw.d = 0.0
+            Protected clipFIn.d = 0.0
+            Protected clipFOut.d = 0.0
+            Protected clipLoading.b = #False
+            Protected wCount = 0
+            If FindMapElement(gMAClips(), gMAFiles(i))
+              clipDurDraw = gMAClips()\durationSec
+              clipFIn = gMAClips()\fadeIn
+              clipFOut = gMAClips()\fadeOut
+              clipLoading = gMAClips()\loading
+              wCount = gMAClips()\waveCount
+            EndIf
+            
+            If wCount > 0 And Not clipLoading And cwDraw > 16
+              SaveVectorState()
+              AddRoundRectPath(cx + 3, waveTop, cwDraw - 6, waveH, 3)
+              ClipPath()
+              
+              Protected waveMidY.d = waveTop + waveH / 2.0
+              Protected waveMaxH.d = waveH * 0.44
+              Protected barStep.d = 3.0
+              Protected numBars = Int((cwDraw - 10) / barStep)
+              If numBars < 1 : numBars = 1 : EndIf
+              Protected bi, bIdx
+              For bi = 0 To numBars - 1
+                bIdx = Int((bi * wCount) / numBars)
+                If bIdx >= wCount : bIdx = wCount - 1 : EndIf
+                Protected amp.d = gMAClips(gMAFiles(i))\wave[bIdx]
+                Protected bx.d = cx + 5 + bi * barStep
+                Protected bh.d = amp * waveMaxH * 2.0
+                If bh < 2.0 : bh = 2.0 : EndIf
+                
+                ; Envelope dimming inside fade-in / fade-out zones
+                Protected env.d = 1.0
+                If clipDurDraw > 0.0
+                  Protected tBar.d = (bi / (numBars * 1.0)) * clipDurDraw
+                  If clipFIn > 0.0 And tBar < clipFIn
+                    env = tBar / clipFIn
+                  EndIf
+                  If clipFOut > 0.0 And tBar > (clipDurDraw - clipFOut)
+                    Protected outEnv.d = (clipDurDraw - tBar) / clipFOut
+                    If outEnv < env : env = outEnv : EndIf
+                  EndIf
+                  If env < 0.0 : env = 0.0 : EndIf
+                  If env > 1.0 : env = 1.0 : EndIf
+                EndIf
+                Protected barAlpha = Int(90 + 165 * env)
+                VectorSourceColor(RGBA(5, 150, 105, barAlpha))
+                AddPathBox(bx, waveMidY - bh / 2.0, 2.0, bh)
+                FillPath()
+              Next
+              RestoreVectorState()
+              
+              ; Fade-in & Fade-out shaded triangles & diagonal envelope lines
+              If clipDurDraw > 0.0
+                SaveVectorState()
+                AddRoundRectPath(cx + 1, trackTop + 1, cwDraw - 2, trackH - 2, 5)
+                ClipPath()
+                
+                Protected fInW.d = (clipFIn / clipDurDraw) * cwDraw
+                Protected fOutW.d = (clipFOut / clipDurDraw) * cwDraw
+                If fInW > cwDraw : fInW = cwDraw : EndIf
+                If fOutW > cwDraw : fOutW = cwDraw : EndIf
+                
+                If fInW > 1.0
+                  MovePathCursor(cx, trackTop)
+                  AddPathLine(cx + fInW, trackTop)
+                  AddPathLine(cx, trackTop + trackH)
+                  ClosePath()
+                  VectorSourceColor(RGBA(15, 23, 42, 42))
+                  FillPath()
+                  
+                  MovePathCursor(cx, trackTop + trackH - 1)
+                  AddPathLine(cx + fInW, trackTop + 2)
+                  VectorSourceColor(RGBA(4, 120, 87, 230))
+                  StrokePath(1.8)
+                EndIf
+                
+                If fOutW > 1.0
+                  MovePathCursor(cx + cwDraw - fOutW, trackTop)
+                  AddPathLine(cx + cwDraw, trackTop)
+                  AddPathLine(cx + cwDraw, trackTop + trackH)
+                  ClosePath()
+                  VectorSourceColor(RGBA(15, 23, 42, 42))
+                  FillPath()
+                  
+                  MovePathCursor(cx + cwDraw - fOutW, trackTop + 2)
+                  AddPathLine(cx + cwDraw, trackTop + trackH - 1)
+                  VectorSourceColor(RGBA(4, 120, 87, 230))
+                  StrokePath(1.8)
+                EndIf
+                RestoreVectorState()
+              EndIf
+            EndIf
+            
+            ; Card border
+            AddRoundRectPath(cx + 0.5, trackTop + 0.5, cwDraw - 1, trackH - 1, 6)
+            If isSel
+              VectorSourceColor(VCol(gColPrimary))
+              StrokePath(2.0)
+            ElseIf isHov
+              VectorSourceColor(RGBA(4, 120, 87, 255))
+              StrokePath(1.5)
+            Else
+              VectorSourceColor(RGBA(16, 185, 129, 255))
+              StrokePath(1.2)
+            EndIf
+            
+            ; Draggable fade-in & fade-out handles (shown on selected, hovered, or actively dragged clip)
+            If clipDurDraw > 0.0 And Not clipLoading And (isSel Or isHov Or gMAFadeDragClip = i)
+              Protected hInX.d = cx + (clipFIn / clipDurDraw) * cwDraw
+              Protected hOutX.d = cx + cwDraw - (clipFOut / clipDurDraw) * cwDraw
+              If hInX < cx + 5 : hInX = cx + 5 : EndIf
+              If hOutX > cx + cwDraw - 5 : hOutX = cx + cwDraw - 5 : EndIf
+              
+              ; Fade-In Handle
+              Protected rIn.d = 4.8
+              If (gMAFadeDrag = 1 And gMAFadeDragClip = i) Or (gMAFadeHover = 1 And gMAFadeHoverClip = i) : rIn = 6.2 : EndIf
+              AddPathCircle(hInX, trackTop + 7, rIn)
+              VectorSourceColor(RGBA(255, 255, 255, 255))
+              FillPath(#PB_Path_Preserve)
+              VectorSourceColor(RGBA(4, 120, 87, 255))
+              StrokePath(2)
+              
+              ; Fade-Out Handle
+              Protected rOut.d = 4.8
+              If (gMAFadeDrag = 2 And gMAFadeDragClip = i) Or (gMAFadeHover = 2 And gMAFadeHoverClip = i) : rOut = 6.2 : EndIf
+              AddPathCircle(hOutX, trackTop + 7, rOut)
+              VectorSourceColor(RGBA(255, 255, 255, 255))
+              FillPath(#PB_Path_Preserve)
+              VectorSourceColor(RGBA(4, 120, 87, 255))
+              StrokePath(2)
+            EndIf
           EndIf
         EndIf
       Next
@@ -670,47 +1004,94 @@ Procedure DrawMATimeline()
           Protected pTrackTop = DesktopScaledY(trackTop)
           Protected pTrackH = DesktopScaledY(trackH)
           Protected isSel2 = Bool((gMASelStart >= 0 And gMASelEnd >= gMASelStart And i >= gMASelStart And i <= gMASelEnd) Or i = selIdx)
+          Protected isSil2 = IsMASilenceClip(gMAFiles(i))
           Protected pFooterH2 = DesktopScaledY(24)
           
-          ; Placeholder "Analyzing..." if waveform not yet loaded
-          Protected hasWave = #False
-          If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\waveCount > 0 And Not gMAClips()\loading
-            hasWave = #True
-          EndIf
-          If Not hasWave
-            Protected loadTxt.s = "..."
-            If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\loading : loadTxt = "Analyzing..." : EndIf
-            DrawText(pcx2 + (pcw2 - TextWidth(loadTxt)) / 2, pTrackTop + (pTrackH - TextHeight(loadTxt)) / 2, loadTxt, RGB(5, 150, 105))
-          EndIf
-          
-          ; Index pill (#1, #2...)
-          Protected idxTxt.s = "#" + Str(i + 1)
-          Protected idxPillW = TextWidth(idxTxt) + DesktopScaledX(10)
-          Protected idxPillH = DesktopScaledY(16)
-          Protected idxPillCol = RGB(6, 95, 70)
-          If isSel2 : idxPillCol = gColPrimary : EndIf
-          DrawingMode(#PB_2DDrawing_Default)
-          RoundBox(pcx2 + DesktopScaledX(6), pTrackTop + DesktopScaledY(5), idxPillW, idxPillH, DesktopScaledX(4), DesktopScaledY(4), idxPillCol)
-          DrawingMode(#PB_2DDrawing_Transparent)
-          DrawText(pcx2 + DesktopScaledX(11), pTrackTop + DesktopScaledY(5) + (idxPillH - TextHeight(idxTxt)) / 2, idxTxt, RGB(255, 255, 255))
-          
-          ; Duration pill (top-right)
-          Protected durVal.d = 0.0
-          If FindMapElement(gMAClips(), gMAFiles(i)) : durVal = gMAClips()\durationSec : EndIf
-          If durVal > 0.0
-            Protected durTxt.s = FormatMVDuration(durVal)
-            Protected durPillW = TextWidth(durTxt) + DesktopScaledX(10)
-            If pcw2 > idxPillW + durPillW + DesktopScaledX(16)
+          If isSil2
+            Protected silDur2.d = 0.0
+            If FindMapElement(gMAClips(), gMAFiles(i)) : silDur2 = gMAClips()\durationSec : EndIf
+            
+            ; Index pill (#1, #2...)
+            Protected sIdxTxt.s = "#" + Str(i + 1)
+            Protected sIdxPillW = TextWidth(sIdxTxt) + DesktopScaledX(10)
+            Protected sIdxPillH = DesktopScaledY(16)
+            Protected sIdxPillCol = RGB(180, 83, 9)
+            If isSel2 : sIdxPillCol = gColPrimary : EndIf
+            DrawingMode(#PB_2DDrawing_Default)
+            RoundBox(pcx2 + DesktopScaledX(6), pTrackTop + DesktopScaledY(5), sIdxPillW, sIdxPillH, DesktopScaledX(4), DesktopScaledY(4), sIdxPillCol)
+            DrawingMode(#PB_2DDrawing_Transparent)
+            DrawText(pcx2 + DesktopScaledX(11), pTrackTop + DesktopScaledY(5) + (sIdxPillH - TextHeight(sIdxTxt)) / 2, sIdxTxt, RGB(255, 255, 255))
+            
+            ; Duration pill in ms (top-right)
+            Protected sDurTxt.s = FormatMASilenceMs(silDur2)
+            Protected sDurPillW = TextWidth(sDurTxt) + DesktopScaledX(10)
+            If pcw2 > sIdxPillW + sDurPillW + DesktopScaledX(16)
               DrawingMode(#PB_2DDrawing_Default)
-              RoundBox(pcx2 + pcw2 - durPillW - DesktopScaledX(6), pTrackTop + DesktopScaledY(5), durPillW, idxPillH, DesktopScaledX(4), DesktopScaledY(4), RGB(6, 95, 70))
+              RoundBox(pcx2 + pcw2 - sDurPillW - DesktopScaledX(6), pTrackTop + DesktopScaledY(5), sDurPillW, sIdxPillH, DesktopScaledX(4), DesktopScaledY(4), RGB(180, 83, 9))
               DrawingMode(#PB_2DDrawing_Transparent)
-              DrawText(pcx2 + pcw2 - durPillW - DesktopScaledX(1), pTrackTop + DesktopScaledY(5) + (idxPillH - TextHeight(durTxt)) / 2, durTxt, RGB(255, 255, 255))
+              DrawText(pcx2 + pcw2 - sDurPillW - DesktopScaledX(1), pTrackTop + DesktopScaledY(5) + (sIdxPillH - TextHeight(sDurTxt)) / 2, sDurTxt, RGB(255, 255, 255))
+            EndIf
+            
+            ; Centered "SILENCE" label
+            Protected silLbl.s = "SILENCE"
+            DrawText(pcx2 + (pcw2 - TextWidth(silLbl)) / 2, pTrackTop + (pTrackH - pFooterH2 - TextHeight(silLbl)) / 2 + DesktopScaledY(8), silLbl, RGB(146, 64, 14))
+            
+            ; Footer text
+            Protected sFoot.s = TruncateTextToWidth("Drag edges to resize", pcw2 - DesktopScaledX(14))
+            DrawText(pcx2 + DesktopScaledX(8), pTrackTop + pTrackH - pFooterH2 + (pFooterH2 - TextHeight(sFoot)) / 2, sFoot, RGB(146, 64, 14))
+          Else
+            ; Placeholder "Analyzing..." if waveform not yet loaded
+            Protected hasWave = #False
+            If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\waveCount > 0 And Not gMAClips()\loading
+              hasWave = #True
+            EndIf
+            If Not hasWave
+              Protected loadTxt.s = "..."
+              If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\loading : loadTxt = "Analyzing..." : EndIf
+              DrawText(pcx2 + (pcw2 - TextWidth(loadTxt)) / 2, pTrackTop + (pTrackH - TextHeight(loadTxt)) / 2, loadTxt, RGB(5, 150, 105))
+            EndIf
+            
+            ; Index pill (#1, #2...)
+            Protected idxTxt.s = "#" + Str(i + 1)
+            Protected idxPillW = TextWidth(idxTxt) + DesktopScaledX(10)
+            Protected idxPillH = DesktopScaledY(16)
+            Protected idxPillCol = RGB(6, 95, 70)
+            If isSel2 : idxPillCol = gColPrimary : EndIf
+            DrawingMode(#PB_2DDrawing_Default)
+            RoundBox(pcx2 + DesktopScaledX(6), pTrackTop + DesktopScaledY(5), idxPillW, idxPillH, DesktopScaledX(4), DesktopScaledY(4), idxPillCol)
+            DrawingMode(#PB_2DDrawing_Transparent)
+            DrawText(pcx2 + DesktopScaledX(11), pTrackTop + DesktopScaledY(5) + (idxPillH - TextHeight(idxTxt)) / 2, idxTxt, RGB(255, 255, 255))
+            
+            ; Duration pill (top-right)
+            Protected durVal.d = 0.0
+            If FindMapElement(gMAClips(), gMAFiles(i)) : durVal = gMAClips()\durationSec : EndIf
+            If durVal > 0.0
+              Protected durTxt.s = FormatMVDuration(durVal)
+              Protected durPillW = TextWidth(durTxt) + DesktopScaledX(10)
+              If pcw2 > idxPillW + durPillW + DesktopScaledX(16)
+                DrawingMode(#PB_2DDrawing_Default)
+                RoundBox(pcx2 + pcw2 - durPillW - DesktopScaledX(6), pTrackTop + DesktopScaledY(5), durPillW, idxPillH, DesktopScaledX(4), DesktopScaledY(4), RGB(6, 95, 70))
+                DrawingMode(#PB_2DDrawing_Transparent)
+                DrawText(pcx2 + pcw2 - durPillW - DesktopScaledX(1), pTrackTop + DesktopScaledY(5) + (idxPillH - TextHeight(durTxt)) / 2, durTxt, RGB(255, 255, 255))
+              EndIf
+            EndIf
+            
+            ; Filename footer + fade info badge
+            Protected fName.s = TruncateTextToWidth(GetFilePart(gMAFiles(i)), pcw2 - DesktopScaledX(12))
+            DrawText(pcx2 + DesktopScaledX(6), pTrackTop + pTrackH - pFooterH2 + (pFooterH2 - TextHeight(fName)) / 2, fName, RGB(6, 78, 59))
+            
+            If FindMapElement(gMAClips(), gMAFiles(i)) And (gMAClips()\fadeIn > 0.0 Or gMAClips()\fadeOut > 0.0)
+              Protected fadeInfo.s = ""
+              If gMAClips()\fadeIn > 0.0 : fadeInfo + "In:" + MVFadeStr(gMAClips()\fadeIn) + "s" : EndIf
+              If gMAClips()\fadeOut > 0.0
+                If fadeInfo <> "" : fadeInfo + " " : EndIf
+                fadeInfo + "Out:" + MVFadeStr(gMAClips()\fadeOut) + "s"
+              EndIf
+              If pcw2 > TextWidth(fadeInfo) + DesktopScaledX(20)
+                DrawText(pcx2 + pcw2 - TextWidth(fadeInfo) - DesktopScaledX(8), pTrackTop + pTrackH - pFooterH2 - TextHeight(fadeInfo) - DesktopScaledY(2), fadeInfo, RGB(4, 120, 87))
+              EndIf
             EndIf
           EndIf
-          
-          ; Filename footer
-          Protected fName.s = TruncateTextToWidth(GetFilePart(gMAFiles(i)), pcw2 - DesktopScaledX(12))
-          DrawText(pcx2 + DesktopScaledX(6), pTrackTop + pTrackH - pFooterH2 + (pFooterH2 - TextHeight(fName)) / 2, fName, RGB(6, 78, 59))
         EndIf
       Next
       UnclipOutput()
@@ -771,7 +1152,57 @@ Procedure HandleMATimelineEvent(evType)
   
   Select evType
     Case #PB_EventType_MouseMove
-      If gMAScrollDrag And gMATimelineMaxScroll > 0
+      If gMASilenceResizeSide > 0 And gMASilenceResizeClip >= 0 And gMASilenceResizeClip < gMAFileCount
+        SetMATimelineCursor(#False, #PB_Cursor_LeftRight)
+        Protected rci = gMASilenceResizeClip
+        If FindMapElement(gMAClips(), gMAFiles(rci))
+          Protected dxPx.d = mx - gMASilenceResizeStartX
+          If gMASilenceResizeSide = 1 : dxPx = -dxPx : EndIf
+          Protected newDur.d = gMASilenceResizeStartDur + (dxPx / gMASilenceResizePxPerSec)
+          ; Round to nearest 50 ms, clamp between 50 ms and 300000 ms (5 min)
+          newDur = Round(newDur * 20.0, #PB_Round_Nearest) / 20.0
+          If newDur < 0.05 : newDur = 0.05 : EndIf
+          If newDur > 300.0 : newDur = 300.0 : EndIf
+          gMAClips()\durationSec = newDur
+          FluentTableSetCell(#LIST_MA_FILES, rci, 1, MAClipDisplayName(gMAFiles(rci)))
+          FluentTableSetCell(#LIST_MA_FILES, rci, 2, MAClipMetaStr(gMAFiles(rci)))
+          UpdateMASummary()
+          SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, gColTextMuted)
+          SetGadgetText(#TXT_STATUS_MA, "Silence #" + Str(rci + 1) + ": " + FormatMASilenceMs(newDur))
+          DrawMATimeline()
+        EndIf
+      ElseIf gMAFadeDrag > 0 And gMAFadeDragClip >= 0 And gMAFadeDragClip < gMAFileCount
+        SetMATimelineCursor(#True)
+        Protected fci = gMAFadeDragClip
+        If FindMapElement(gMAClips(), gMAFiles(fci))
+          Protected fEff.d = gMAClips()\durationSec
+          Protected fX.d = gMAClipX(fci) - gMATimelineScrollX
+          Protected fW.d = gMAClipW(fci)
+          If fEff > 0.0 And fW > 1.0
+            Protected rawFade.d
+            If gMAFadeDrag = 1
+              rawFade = ((mx - fX) / fW) * fEff
+              rawFade = Round(rawFade * 10.0, #PB_Round_Nearest) / 10.0
+              If rawFade < 0.0 : rawFade = 0.0 : EndIf
+              If rawFade > fEff - gMAClips()\fadeOut : rawFade = fEff - gMAClips()\fadeOut : EndIf
+              gMAClips()\fadeIn = rawFade
+            ElseIf gMAFadeDrag = 2
+              rawFade = ((fX + fW - mx) / fW) * fEff
+              rawFade = Round(rawFade * 10.0, #PB_Round_Nearest) / 10.0
+              If rawFade < 0.0 : rawFade = 0.0 : EndIf
+              If rawFade > fEff - gMAClips()\fadeIn : rawFade = fEff - gMAClips()\fadeIn : EndIf
+              gMAClips()\fadeOut = rawFade
+            EndIf
+            If fci = FluentTableGetSelected(#LIST_MA_FILES)
+              gMAUpdatingFadeInput = #True
+              SetGadgetText(#STR_MA_FADEIN, MVFadeStr(gMAClips()\fadeIn))
+              SetGadgetText(#STR_MA_FADEOUT, MVFadeStr(gMAClips()\fadeOut))
+              gMAUpdatingFadeInput = #False
+            EndIf
+            DrawMATimeline()
+          EndIf
+        EndIf
+      ElseIf gMAScrollDrag And gMATimelineMaxScroll > 0
         SetMATimelineCursor(#False)
         Protected sbW.d = w - 16
         Protected ratio.d = (mx - 8 - gMAScrollDragOffset) / sbW
@@ -796,17 +1227,59 @@ Procedure HandleMATimelineEvent(evType)
       Else
         Protected hov = HitTestMATimeline(mx)
         If my <= 22 Or my >= h - 14 : hov = -1 : EndIf
-        If hov <> gMAHoverClip
+        Protected newFadeHov = 0
+        Protected newFadeHovClip = -1
+        Protected newSilHovSide = 0
+        Protected newSilHovClip = -1
+        If hov >= 0
+          If IsMASilenceClip(gMAFiles(hov))
+            Protected shX.d = gMAClipX(hov) - gMATimelineScrollX
+            Protected shW.d = gMAClipW(hov)
+            If my >= gMATrackY + 12 And my <= gMATrackY + gMATrackH - 12
+              If Abs(mx - (shX + 5)) <= 10
+                newSilHovSide = 1 : newSilHovClip = hov
+              ElseIf Abs(mx - (shX + shW - 5)) <= 10
+                newSilHovSide = 2 : newSilHovClip = hov
+              EndIf
+            EndIf
+          ElseIf FindMapElement(gMAClips(), gMAFiles(hov)) And Not gMAClips()\loading And gMAClips()\durationSec > 0.0
+            Protected hEff.d = gMAClips()\durationSec
+            Protected hX.d = gMAClipX(hov) - gMATimelineScrollX
+            Protected hW.d = gMAClipW(hov)
+            Protected chkInX.d = hX + (gMAClips()\fadeIn / hEff) * hW
+            Protected chkOutX.d = hX + hW - (gMAClips()\fadeOut / hEff) * hW
+            If chkInX < hX + 5 : chkInX = hX + 5 : EndIf
+            If chkOutX > hX + hW - 5 : chkOutX = hX + hW - 5 : EndIf
+            If Abs(mx - chkInX) <= 10 And Abs(my - (gMATrackY + 7)) <= 12
+              newFadeHov = 1 : newFadeHovClip = hov
+            ElseIf Abs(mx - chkOutX) <= 10 And Abs(my - (gMATrackY + 7)) <= 12
+              newFadeHov = 2 : newFadeHovClip = hov
+            EndIf
+          EndIf
+        EndIf
+        If hov <> gMAHoverClip Or newFadeHov <> gMAFadeHover Or newFadeHovClip <> gMAFadeHoverClip Or newSilHovSide <> gMASilenceHoverSide Or newSilHovClip <> gMASilenceHoverClip
           gMAHoverClip = hov
+          gMAFadeHover = newFadeHov
+          gMAFadeHoverClip = newFadeHovClip
+          gMASilenceHoverSide = newSilHovSide
+          gMASilenceHoverClip = newSilHovClip
           DrawMATimeline()
         EndIf
-        SetMATimelineCursor(#False)
+        If newSilHovSide > 0
+          SetMATimelineCursor(#False, #PB_Cursor_LeftRight)
+        Else
+          SetMATimelineCursor(#False, #PB_Cursor_Default)
+        EndIf
       EndIf
       
     Case #PB_EventType_MouseLeave
       SetMATimelineCursor(#False)
-      If gMAHoverClip <> -1 And gMADragIdx = -1
+      If (gMAHoverClip <> -1 Or gMAFadeHover <> 0 Or gMASilenceHoverSide <> 0) And gMADragIdx = -1 And gMAFadeDrag = 0 And gMASilenceResizeSide = 0
         gMAHoverClip = -1
+        gMAFadeHover = 0
+        gMAFadeHoverClip = -1
+        gMASilenceHoverSide = 0
+        gMASilenceHoverClip = -1
         DrawMATimeline()
       EndIf
       
@@ -829,8 +1302,9 @@ Procedure HandleMATimelineEvent(evType)
               gMASelEnd = hit
             EndIf
             FluentTableSetSelected(#LIST_MA_FILES, hit)
+            UpdateMAFadeControls()
             SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, gColTextMuted)
-            SetGadgetText(#TXT_STATUS_MA, "Selected " + Str(gMASelEnd - gMASelStart + 1) + " audio file(s) (#" + Str(gMASelStart + 1) + " - #" + Str(gMASelEnd + 1) + ").")
+            SetGadgetText(#TXT_STATUS_MA, "Selected " + Str(gMASelEnd - gMASelStart + 1) + " item(s) (#" + Str(gMASelStart + 1) + " - #" + Str(gMASelEnd + 1) + ").")
             DrawMATimeline()
             ProcedureReturn
           EndIf
@@ -838,6 +1312,56 @@ Procedure HandleMATimelineEvent(evType)
           gMASelStart = hit
           gMASelEnd = hit
           FluentTableSetSelected(#LIST_MA_FILES, hit)
+          UpdateMAFadeControls()
+          
+          ; Check if clicking left/right resize handle on a silence clip
+          If IsMASilenceClip(gMAFiles(hit))
+            Protected sXClick.d = gMAClipX(hit) - gMATimelineScrollX
+            Protected sWClick.d = gMAClipW(hit)
+            If my >= gMATrackY + 12 And my <= gMATrackY + gMATrackH - 12
+              Protected silHitSide = 0
+              If Abs(mx - (sXClick + 5)) <= 12
+                silHitSide = 1
+              ElseIf Abs(mx - (sXClick + sWClick - 5)) <= 12
+                silHitSide = 2
+              EndIf
+              If silHitSide > 0 And FindMapElement(gMAClips(), gMAFiles(hit))
+                gMASilenceResizeSide = silHitSide
+                gMASilenceResizeClip = hit
+                gMASilenceResizeStartX = mx
+                gMASilenceResizeStartDur = gMAClips()\durationSec
+                If gMASilenceResizeStartDur <= 0.0 : gMASilenceResizeStartDur = 1.0 : EndIf
+                ; Smooth, predictable sensitivity (~35 px per second)
+                gMASilenceResizePxPerSec = 35.0
+                SetMATimelineCursor(#False, #PB_Cursor_LeftRight)
+                DrawMATimeline()
+                ProcedureReturn
+              EndIf
+            EndIf
+          ; Check if clicking fade-in / fade-out handle on an audio clip
+          ElseIf FindMapElement(gMAClips(), gMAFiles(hit)) And Not gMAClips()\loading And gMAClips()\durationSec > 0.0 And gMAClipW(hit) > 1.0
+            Protected cEff.d = gMAClips()\durationSec
+            Protected cXClick.d = gMAClipX(hit) - gMATimelineScrollX
+            Protected cWClick.d = gMAClipW(hit)
+            Protected hInClick.d = cXClick + (gMAClips()\fadeIn / cEff) * cWClick
+            Protected hOutClick.d = cXClick + cWClick - (gMAClips()\fadeOut / cEff) * cWClick
+            If hInClick < cXClick + 5 : hInClick = cXClick + 5 : EndIf
+            If hOutClick > cXClick + cWClick - 5 : hOutClick = cXClick + cWClick - 5 : EndIf
+            If Abs(mx - hInClick) <= 12 And Abs(my - (gMATrackY + 10)) <= 16
+              gMAFadeDrag = 1
+              gMAFadeDragClip = hit
+              SetMATimelineCursor(#True)
+              DrawMATimeline()
+              ProcedureReturn
+            ElseIf Abs(mx - hOutClick) <= 12 And Abs(my - (gMATrackY + 10)) <= 16
+              gMAFadeDrag = 2
+              gMAFadeDragClip = hit
+              SetMATimelineCursor(#True)
+              DrawMATimeline()
+              ProcedureReturn
+            EndIf
+          EndIf
+          
           gMADragIdx = hit
           gMADragStartX = mx
           gMADragActive = #False
@@ -850,6 +1374,22 @@ Procedure HandleMATimelineEvent(evType)
     Case #PB_EventType_LeftButtonUp
       gMAScrollDrag = #False
       SetMATimelineCursor(#False)
+      If gMASilenceResizeSide > 0
+        If gMASilenceResizeClip >= 0 And gMASilenceResizeClip < gMAFileCount And FindMapElement(gMAClips(), gMAFiles(gMASilenceResizeClip))
+          SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, gColTextMuted)
+          SetGadgetText(#TXT_STATUS_MA, "Silence #" + Str(gMASilenceResizeClip + 1) + " set to " + FormatMASilenceMs(gMAClips()\durationSec) + ".")
+        EndIf
+        gMASilenceResizeSide = 0
+        gMASilenceResizeClip = -1
+        DrawMATimeline()
+        ProcedureReturn
+      EndIf
+      If gMAFadeDrag > 0
+        gMAFadeDrag = 0
+        gMAFadeDragClip = -1
+        DrawMATimeline()
+        ProcedureReturn
+      EndIf
       If gMADragActive And gMADragIdx >= 0 And gMADropSlot >= 0
         Protected targetIdx = gMADropSlot
         If targetIdx > gMADragIdx : targetIdx - 1 : EndIf
@@ -872,8 +1412,9 @@ Procedure HandleMATimelineEvent(evType)
           ResetAudioSortButton()
           RebuildAudioList()
           FluentTableSetSelected(#LIST_MA_FILES, targetIdx)
+          UpdateMAFadeControls()
           SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, gColTextMuted)
-          SetGadgetText(#TXT_STATUS_MA, "Moved '" + GetFilePart(movedFile) + "' to position #" + Str(targetIdx + 1) + ".")
+          SetGadgetText(#TXT_STATUS_MA, "Moved '" + MAClipDisplayName(movedFile) + "' to position #" + Str(targetIdx + 1) + ".")
         EndIf
       EndIf
       gMADragIdx = -1
@@ -889,7 +1430,11 @@ Procedure HandleMATimelineEvent(evType)
           gMASelStart = dblHit
           gMASelEnd = dblHit
           FluentTableSetSelected(#LIST_MA_FILES, dblHit)
-          If FileSize(gMAFiles(dblHit)) > 0 : RunProgram(gMAFiles(dblHit), "", "") : EndIf
+          If IsMASilenceClip(gMAFiles(dblHit))
+            EditMASilenceClip(dblHit)
+          ElseIf FileSize(gMAFiles(dblHit)) > 0
+            RunProgram(gMAFiles(dblHit), "", "")
+          EndIf
         EndIf
       EndIf
       
@@ -1044,10 +1589,12 @@ Procedure ScanAudioFolder(folder.s)
   gMAFileCount = 0 : ReDim gMAFiles(0) : FluentTableClear(#LIST_MA_FILES)
   gMASelAnchor = -1 : gMASelStart = -1 : gMASelEnd = -1
   gMATimelineScrollX = 0
+  gMAFadeDrag = 0 : gMAFadeDragClip = -1 : gMAFadeHover = 0 : gMAFadeHoverClip = -1
   SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, gColTextMuted)
   SetFluentState(#PROG_MA, 0) : SetFluentButtonDisabled(#BTN_MA_MERGE, #True)
   HideGadget(#BTN_OPEN_FOLDER_MA, #True) : gMALastSavePath = ""
   ResetAudioSortButton()
+  UpdateMAFadeControls()
   UpdateMASummary()
   
   count = 0
@@ -1144,8 +1691,10 @@ Procedure OnMAModeChange()
   gMAFileCount = 0 : gMASourceFolder = "" : gMALastSavePath = ""
   gMASelAnchor = -1 : gMASelStart = -1 : gMASelEnd = -1
   gMATimelineScrollX = 0
+  gMAFadeDrag = 0 : gMAFadeDragClip = -1 : gMAFadeHover = 0 : gMAFadeHoverClip = -1
   ReDim gMAFiles(0)
   QueueMAProbe()
+  UpdateMAFadeControls()
   UpdateMASummary()
   DrawMATimeline()
 EndProcedure
@@ -1342,6 +1891,7 @@ Procedure RemoveSelectedAudioItem()
   
   RebuildAudioList()
   QueueMAProbe()
+  UpdateMAFadeControls()
   If gMAFileCount > 0
     ForceSelectItem(#LIST_MA_FILES, gMASelStart)
   EndIf
@@ -1364,9 +1914,184 @@ EndProcedure
 Procedure PlaySelectedAudio()
   Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
   If sel >= 0 And sel < gMAFileCount
-    Protected filePath.s = gMAFiles(sel)
-    If FileSize(filePath) > 0 : RunProgram(filePath, "", "") : EndIf
+    If IsMASilenceClip(gMAFiles(sel))
+      EditMASilenceClip(sel)
+    Else
+      Protected filePath.s = gMAFiles(sel)
+      If FileSize(filePath) > 0 : RunProgram(filePath, "", "") : EndIf
+    EndIf
   EndIf
+EndProcedure
+
+Procedure.s FormatMASecondsPreview(ms.q)
+  If ms <= 0 : ProcedureReturn "0 s" : EndIf
+  Protected sec.d = ms / 1000.0
+  If ms % 1000 = 0
+    ProcedureReturn Str(ms / 1000) + " s"
+  ElseIf ms % 100 = 0
+    ProcedureReturn StrD(sec, 1) + " s"
+  ElseIf ms % 10 = 0
+    ProcedureReturn StrD(sec, 2) + " s"
+  EndIf
+  ProcedureReturn StrD(sec, 3) + " s"
+EndProcedure
+
+Procedure.q ShowMASilenceModal(title.s, defaultMs.q)
+  Protected result.q = -1
+  If defaultMs < 50 : defaultMs = 1000 : EndIf
+  
+  Protected dlgW = 280, dlgH = 148
+  Protected dlg = OpenWindow(#PB_Any, 0, 0, dlgW, dlgH, title, #PB_Window_SystemMenu | #PB_Window_WindowCentered, WindowID(#WIN_MAIN))
+  If Not dlg : ProcedureReturn -1 : EndIf
+  SetWindowColor(dlg, gColSurface)
+  
+  Protected lbl = TextGadget(#PB_Any, 16, 14, dlgW - 32, 18, "Duration in milliseconds (ms):")
+  SetGadgetColor(lbl, #PB_Gadget_BackColor, gColSurface)
+  SetGadgetColor(lbl, #PB_Gadget_FrontColor, gColText)
+  SetGadgetFont(lbl, FontID(gFontLabel))
+  
+  Protected strMs = StringGadget(#PB_Any, 16, 38, dlgW - 32, 26, Str(defaultMs), #PB_String_Numeric)
+  SetGadgetFont(strMs, FontID(gFontBody))
+  
+  Protected lblSec = TextGadget(#PB_Any, 16, 70, dlgW - 32, 20, "= " + FormatMASecondsPreview(defaultMs))
+  SetGadgetColor(lblSec, #PB_Gadget_BackColor, gColSurface)
+  SetGadgetColor(lblSec, #PB_Gadget_FrontColor, RGB(180, 83, 9))
+  SetGadgetFont(lblSec, FontID(gFontLabel))
+  
+  Protected btnOk = ButtonGadget(#PB_Any, dlgW - 180, 102, 78, 30, "OK", #PB_Button_Default)
+  Protected btnCancel = ButtonGadget(#PB_Any, dlgW - 94, 102, 78, 30, "Cancel")
+  
+  AddKeyboardShortcut(dlg, #PB_Shortcut_Return, 1)
+  AddKeyboardShortcut(dlg, #PB_Shortcut_Escape, 2)
+  SetActiveGadget(strMs)
+  
+  DisableWindow(#WIN_MAIN, #True)
+  Protected done.b = #False
+  Protected ev, evG, evT, curRaw.s, curMs.q
+  
+  Repeat
+    ev = WaitWindowEvent()
+    If EventWindow() = dlg
+      Select ev
+        Case #PB_Event_CloseWindow
+          done = #True
+        Case #PB_Event_Menu
+          If EventMenu() = 1
+            curMs = Val(Trim(GetGadgetText(strMs)))
+            If curMs >= 50
+              If curMs > 300000 : curMs = 300000 : EndIf
+              result = curMs
+              done = #True
+            Else
+              SetGadgetColor(lblSec, #PB_Gadget_FrontColor, RGB(200, 0, 0))
+              SetGadgetText(lblSec, "Minimum: 50 ms (0.05 s)")
+            EndIf
+          ElseIf EventMenu() = 2
+            done = #True
+          EndIf
+        Case #PB_Event_Gadget
+          evG = EventGadget()
+          evT = EventType()
+          If evG = strMs And evT = #PB_EventType_Change
+            curRaw = Trim(GetGadgetText(strMs))
+            If curRaw = ""
+              SetGadgetColor(lblSec, #PB_Gadget_FrontColor, gColTextMuted)
+              SetGadgetText(lblSec, "Enter duration (min 50 ms)")
+              DisableGadget(btnOk, #True)
+            Else
+              curMs = Val(curRaw)
+              If curMs < 50
+                SetGadgetColor(lblSec, #PB_Gadget_FrontColor, RGB(200, 0, 0))
+                SetGadgetText(lblSec, "Minimum: 50 ms (0.05 s)")
+                DisableGadget(btnOk, #True)
+              Else
+                If curMs > 300000 : curMs = 300000 : EndIf
+                SetGadgetColor(lblSec, #PB_Gadget_FrontColor, RGB(180, 83, 9))
+                SetGadgetText(lblSec, "= " + FormatMASecondsPreview(curMs))
+                DisableGadget(btnOk, #False)
+              EndIf
+            EndIf
+          ElseIf evG = btnOk And evT = #PB_EventType_LeftClick
+            curMs = Val(Trim(GetGadgetText(strMs)))
+            If curMs >= 50
+              If curMs > 300000 : curMs = 300000 : EndIf
+              result = curMs
+              done = #True
+            EndIf
+          ElseIf evG = btnCancel And evT = #PB_EventType_LeftClick
+            done = #True
+          EndIf
+      EndSelect
+    EndIf
+  Until done
+  
+  DisableWindow(#WIN_MAIN, #False)
+  CloseWindow(dlg)
+  ProcedureReturn result
+EndProcedure
+
+Procedure AddMASilenceClip()
+  Protected ms.q = ShowMASilenceModal("Insert Silence", 1000)
+  If ms < 50 : ProcedureReturn : EndIf
+  
+  Protected durSec.d = ms / 1000.0
+  Protected key.s = #MA_SILENCE_PREFIX + Str(gMASilenceNextId)
+  gMASilenceNextId + 1
+  
+  gMAClips(key)\durationSec = durSec
+  gMAClips(key)\fadeIn = 0.0
+  gMAClips(key)\fadeOut = 0.0
+  gMAClips(key)\isSilence = #True
+  gMAClips(key)\probed = #True
+  gMAClips(key)\loading = #False
+  gMAClips(key)\waveCount = 0
+  
+  ; Insert after currently selected clip; if none selected, insert at the beginning (0)
+  Protected sel = FluentTableGetSelected(#LIST_MA_FILES)
+  Protected insertPos = 0
+  If sel >= 0 And sel < gMAFileCount
+    insertPos = sel + 1
+  EndIf
+  
+  gMAFileCount + 1
+  ReDim gMAFiles(gMAFileCount - 1)
+  Protected i
+  For i = gMAFileCount - 1 To insertPos + 1 Step -1
+    gMAFiles(i) = gMAFiles(i - 1)
+  Next
+  gMAFiles(insertPos) = key
+  
+  gMASelAnchor = insertPos
+  gMASelStart = insertPos
+  gMASelEnd = insertPos
+  ResetAudioSortButton()
+  RebuildAudioList()
+  ForceSelectItem(#LIST_MA_FILES, insertPos)
+  UpdateMAFadeControls()
+  ScrollMATimelineToClip(insertPos)
+  DrawMATimeline()
+  SetFluentButtonDisabled(#BTN_MA_MERGE, #False)
+  SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, gColTextMuted)
+  SetGadgetText(#TXT_STATUS_MA, "Inserted " + FormatMASilenceMs(durSec) + " silence at position #" + Str(insertPos + 1) + ".")
+EndProcedure
+
+Procedure EditMASilenceClip(idx)
+  If idx < 0 Or idx >= gMAFileCount : ProcedureReturn : EndIf
+  If Not IsMASilenceClip(gMAFiles(idx)) : ProcedureReturn : EndIf
+  If Not FindMapElement(gMAClips(), gMAFiles(idx)) : ProcedureReturn : EndIf
+  
+  Protected curMs.q = Int(Round(gMAClips()\durationSec * 1000.0, #PB_Round_Nearest))
+  If curMs < 50 : curMs = 1000 : EndIf
+  Protected ms.q = ShowMASilenceModal("Edit Silence", curMs)
+  If ms < 50 : ProcedureReturn : EndIf
+  
+  gMAClips(gMAFiles(idx))\durationSec = ms / 1000.0
+  FluentTableSetCell(#LIST_MA_FILES, idx, 1, MAClipDisplayName(gMAFiles(idx)))
+  FluentTableSetCell(#LIST_MA_FILES, idx, 2, MAClipMetaStr(gMAFiles(idx)))
+  UpdateMASummary()
+  DrawMATimeline()
+  SetGadgetColor(#TXT_STATUS_MA, #PB_Gadget_FrontColor, gColTextMuted)
+  SetGadgetText(#TXT_STATUS_MA, "Silence #" + Str(idx + 1) + " updated to " + FormatMASilenceMs(gMAClips(gMAFiles(idx))\durationSec) + ".")
 EndProcedure
 
 Procedure DoAudioSortToggle()
@@ -1419,7 +2144,15 @@ Procedure DoMergeAudio()
   EndSelect
   
   defaultDir = gMASourceFolder
-  If defaultDir = "" : defaultDir = GetPathPart(gMAFiles(0)) : EndIf
+  If defaultDir = ""
+    For i = 0 To gMAFileCount - 1
+      If Not IsMASilenceClip(gMAFiles(i))
+        defaultDir = GetPathPart(gMAFiles(i))
+        Break
+      EndIf
+    Next
+  EndIf
+  If defaultDir = "" : defaultDir = GetUserDirectory(#PB_Directory_Desktop) : EndIf
   
   If GetFluentState(#CHK_CUSTOM_SAVE_MA) = #PB_Checkbox_Checked
     savePath = SaveFileRequester("Save Merged Audio As...", defaultDir + "Merged_Audio." + ext, UCase(ext) + " (*." + ext + ")|*." + ext, 0)
@@ -1432,14 +2165,62 @@ Procedure DoMergeAudio()
   SetFluentState(#PROG_MA, 0) : HideGadget(#BTN_OPEN_FOLDER_MA, #True)
   gMACancelled = #False : gMALastSavePath = ""
   
-  ; Build ffmpeg filter_complex concat command
+  ; Check if any silence clip is present (normalize sample rate & layout for seamless concat)
+  Protected hasSilence.b = #False
+  For i = 0 To gMAFileCount - 1
+    If IsMASilenceClip(gMAFiles(i))
+      hasSilence = #True
+      Break
+    EndIf
+  Next
+  
+  ; Build ffmpeg filter_complex concat command (with optional silence & per-clip fade in/out)
   args = "-y -loglevel quiet"
   filterStr = ""
+  Protected concatInputs.s = ""
   For i = 0 To gMAFileCount - 1
-    args + " -i " + Chr(34) + gMAFiles(i) + Chr(34)
-    filterStr + "[" + Str(i) + ":a]"
+    If IsMASilenceClip(gMAFiles(i))
+      Protected silDurM.d = 1.0
+      If FindMapElement(gMAClips(), gMAFiles(i)) And gMAClips()\durationSec > 0.0
+        silDurM = gMAClips()\durationSec
+      EndIf
+      args + " -f lavfi -t " + MVFFmpegNum(silDurM) + " -i anullsrc=r=44100:cl=stereo"
+      Protected silLbl.s = "[a" + Str(i) + "]"
+      If filterStr <> "" : filterStr + ";" : EndIf
+      filterStr + "[" + Str(i) + ":a]aresample=44100,aformat=channel_layouts=stereo" + silLbl
+      concatInputs + silLbl
+    Else
+      args + " -i " + Chr(34) + gMAFiles(i) + Chr(34)
+      ClampMAClipFades(i)
+      Protected fadeFilter.s = ""
+      If FindMapElement(gMAClips(), gMAFiles(i))
+        If gMAClips()\fadeIn > 0.0
+          fadeFilter + "afade=t=in:st=0:d=" + MVFFmpegNum(gMAClips()\fadeIn)
+        EndIf
+        If gMAClips()\fadeOut > 0.0 And gMAClips()\durationSec > 0.0
+          Protected fadeOutSt.d = gMAClips()\durationSec - gMAClips()\fadeOut
+          If fadeOutSt < 0.0 : fadeOutSt = 0.0 : EndIf
+          If fadeFilter <> "" : fadeFilter + "," : EndIf
+          fadeFilter + "afade=t=out:st=" + MVFFmpegNum(fadeOutSt) + ":d=" + MVFFmpegNum(gMAClips()\fadeOut)
+        EndIf
+      EndIf
+      If hasSilence Or fadeFilter <> ""
+        Protected lblIn.s = "[a" + Str(i) + "]"
+        If filterStr <> "" : filterStr + ";" : EndIf
+        filterStr + "[" + Str(i) + ":a]"
+        If hasSilence
+          filterStr + "aresample=44100,aformat=channel_layouts=stereo"
+          If fadeFilter <> "" : filterStr + "," : EndIf
+        EndIf
+        filterStr + fadeFilter + lblIn
+        concatInputs + lblIn
+      Else
+        concatInputs + "[" + Str(i) + ":a]"
+      EndIf
+    EndIf
   Next
-  filterStr + "concat=n=" + Str(gMAFileCount) + ":v=0:a=1[outa]"
+  If filterStr <> "" : filterStr + ";" : EndIf
+  filterStr + concatInputs + "concat=n=" + Str(gMAFileCount) + ":v=0:a=1[outa]"
   
   args + " -filter_complex " + Chr(34) + filterStr + Chr(34)
   args + " -map " + Chr(34) + "[outa]" + Chr(34)
@@ -1455,9 +2236,9 @@ Procedure DoMergeAudio()
   
   SetFluentButtonDisabled(#BTN_MA_MERGE, #True) : SetFluentButtonDisabled(#BTN_MA_BROWSE, #True)
   DisableGadget(#BTN_MA_MOVE_UP, #True) : DisableGadget(#BTN_MA_MOVE_DOWN, #True)
-  DisableGadget(#BTN_MA_REMOVE_ITEM, #True) : DisableGadget(#BTN_MA_RELOAD_LIST, #True)
-  DisableGadget(#BTN_MA_SORT_AZ, #True) : DisableGadget(#COMBO_MA_FORMAT, #True)
-  DisableGadget(#COMBO_MA_BITRATE, #True) : DisableGadget(#COMBO_MA_MODE, #True)
+  DisableGadget(#BTN_MA_ADD_SILENCE, #True) : DisableGadget(#BTN_MA_REMOVE_ITEM, #True)
+  DisableGadget(#BTN_MA_RELOAD_LIST, #True) : DisableGadget(#BTN_MA_SORT_AZ, #True)
+  DisableGadget(#COMBO_MA_FORMAT, #True) : DisableGadget(#COMBO_MA_BITRATE, #True) : DisableGadget(#COMBO_MA_MODE, #True)
   HideGadget(#BTN_CANCEL_MA, #False)
   SetGadgetText(#TXT_STATUS_MA, "Merging audio...")
   
@@ -1510,9 +2291,9 @@ Procedure DoMergeAudio()
   mergeAudioUnlock:
   SetFluentButtonDisabled(#BTN_MA_MERGE, #False) : SetFluentButtonDisabled(#BTN_MA_BROWSE, #False)
   DisableGadget(#BTN_MA_MOVE_UP, #False) : DisableGadget(#BTN_MA_MOVE_DOWN, #False)
-  DisableGadget(#BTN_MA_REMOVE_ITEM, #False) : DisableGadget(#BTN_MA_RELOAD_LIST, #False)
-  DisableGadget(#BTN_MA_SORT_AZ, #False) : DisableGadget(#COMBO_MA_FORMAT, #False)
-  DisableGadget(#COMBO_MA_BITRATE, #False) : DisableGadget(#COMBO_MA_MODE, #False)
+  DisableGadget(#BTN_MA_ADD_SILENCE, #False) : DisableGadget(#BTN_MA_REMOVE_ITEM, #False)
+  DisableGadget(#BTN_MA_RELOAD_LIST, #False) : DisableGadget(#BTN_MA_SORT_AZ, #False)
+  DisableGadget(#COMBO_MA_FORMAT, #False) : DisableGadget(#COMBO_MA_BITRATE, #False) : DisableGadget(#COMBO_MA_MODE, #False)
   HideGadget(#BTN_CANCEL_MA, #True)
 EndProcedure
 

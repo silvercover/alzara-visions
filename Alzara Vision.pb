@@ -163,11 +163,17 @@ Enumeration Gadgets
   #BTN_MA_VIEW
   #BTN_MA_MOVE_UP
   #BTN_MA_MOVE_DOWN
+  #BTN_MA_ADD_SILENCE
   #BTN_MA_REMOVE_ITEM
   #BTN_MA_RELOAD_LIST
   #BTN_MA_SORT_AZ
   #COMBO_MA_FORMAT
   #COMBO_MA_BITRATE
+  #TXT_MA_FADEIN_LBL
+  #STR_MA_FADEIN
+  #TXT_MA_FADEOUT_LBL
+  #STR_MA_FADEOUT
+  #TXT_MA_FADE_UNIT
   #CHK_CUSTOM_SAVE_MA
   #BTN_MA_MERGE
   #BTN_CANCEL_MA
@@ -269,6 +275,7 @@ Enumeration Menus
   #MENU_CUT_KEY_PLAY
   #MENU_CUT_KEY_SPLIT
   #MENU_CUT_KEY_DELETE
+  #MENU_MA_KEY_DELETE
 EndEnumeration
 
 #TIMER_MV_PROBE = 1
@@ -956,7 +963,7 @@ XIncludeFile "TranscribeAudio.pb"
 
 Procedure SyncFluentButtons()
   Protected i, g, en
-  Protected Dim btns(48)
+  Protected Dim btns(49)
   btns(0) = #BTN_MERGE
   btns(1) = #BTN_REDUCE
   btns(2) = #BTN_MA_MERGE
@@ -1006,7 +1013,8 @@ Procedure SyncFluentButtons()
   btns(46) = #BTN_CUT_SET_END
   btns(47) = #BTN_MV_ADD_AUDIO
   btns(48) = #BTN_MV_CLEAR_AUDIO
-  For i = 0 To 48
+  btns(49) = #BTN_MA_ADD_SILENCE
+  For i = 0 To 49
     g = btns(i)
     If IsGadget(g) And FindMapElement(gFluentBtns(), Str(g))
       en = Bool(IsWindowEnabled_(GadgetID(g)) = 0)
@@ -1406,23 +1414,24 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   
   tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 392)
     ; Unified toolbar for List & Timeline
-    CreateFluentButton(#BTN_MA_SORT_AZ, 12, 8, 76, 26, "Sort A-Z", 1, gColSurface)
-    CreateFluentButton(#BTN_MA_RELOAD_LIST, 94, 8, 64, 26, "Reload", 1, gColSurface)
-    CreateFluentButton(#BTN_MA_MOVE_UP, 166, 8, 28, 26, Chr($25B2), 1, gColSurface)
-    CreateFluentButton(#BTN_MA_MOVE_DOWN, 198, 8, 28, 26, Chr($25BC), 1, gColSurface)
-    CreateFluentButton(#BTN_MA_REMOVE_ITEM, 234, 8, 96, 26, "Remove Clip", 2, gColSurface)
-    TextGadget(#TXT_MA_SUMMARY, 338, 13, 370, 18, "0 files", #PB_Text_Right)
+    CreateFluentButton(#BTN_MA_SORT_AZ, 12, 8, 74, 26, "Sort A-Z", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_RELOAD_LIST, 90, 8, 58, 26, "Reload", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_MOVE_UP, 152, 8, 26, 26, Chr($25B2), 1, gColSurface)
+    CreateFluentButton(#BTN_MA_MOVE_DOWN, 180, 8, 26, 26, Chr($25BC), 1, gColSurface)
+    CreateFluentButton(#BTN_MA_ADD_SILENCE, 212, 8, 86, 26, "+ Silence", 1, gColSurface)
+    CreateFluentButton(#BTN_MA_REMOVE_ITEM, 302, 8, 92, 26, "Remove Clip", 2, gColSurface)
+    TextGadget(#TXT_MA_SUMMARY, 400, 13, 308, 18, "0 files", #PB_Text_Right)
     SetGadgetColor(#TXT_MA_SUMMARY, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MA_SUMMARY, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MA_SUMMARY, FontID(gFontBodySm))
     CreateFluentTable(#LIST_MA_FILES, 12, 42, 696, 176, "#", 40, "File Name", "Duration / Size", 170)
     CanvasGadget(#CANVAS_MA_TIMELINE, 12, 226, 696, 158)
     DrawMATimeline()
   CloseGadgetList()
   
-  ; Output Format & Bitrate Card
-  tmpCard = CreateCard(#PAD, 516, #CONTENT_W, 56)
-    tmpLbl = TextGadget(#PB_Any, 12, 19, 90, 18, "Output Format:")
+  ; Output Format, Bitrate & Per-Clip Fade Card
+  tmpCard = CreateCard(#PAD, 516, #CONTENT_W, 68)
+    tmpLbl = TextGadget(#PB_Any, 12, 13, 90, 18, "Output Format:")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
-    CreateFluentCombo(#COMBO_MA_FORMAT, 104, 15, 160, 25)
+    CreateFluentCombo(#COMBO_MA_FORMAT, 104, 9, 160, 25)
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "MP3 (.mp3)")
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "OGG (.ogg)")
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "M4A (.m4a)")
@@ -1433,9 +1442,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_MA_FORMAT, -1, "WMA (.wma)")
     SetGadgetState(#COMBO_MA_FORMAT, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 284, 19, 48, 18, "Bitrate:")
+    tmpLbl = TextGadget(#PB_Any, 284, 13, 48, 18, "Bitrate:")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
-    CreateFluentCombo(#COMBO_MA_BITRATE, 334, 15, 100, 25)
+    CreateFluentCombo(#COMBO_MA_BITRATE, 334, 9, 100, 25)
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "Auto")
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "128k")
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "192k")
@@ -1443,9 +1452,21 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "320k")
     SetGadgetState(#COMBO_MA_BITRATE, 2)
     
-    tmpLbl = TextGadget(#PB_Any, 448, 19, 260, 18, "Shift+Click to select range  •  Drag to reorder", #PB_Text_Right)
+    tmpLbl = TextGadget(#PB_Any, 448, 13, 260, 18, "Shift+Click range  •  Drag to reorder", #PB_Text_Right)
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    
+    TextGadget(#TXT_MA_FADEIN_LBL, 12, 44, 48, 18, "Fade In:")
+    SetGadgetColor(#TXT_MA_FADEIN_LBL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MA_FADEIN_LBL, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MA_FADEIN_LBL, FontID(gFontBodySm))
+    CreateFluentInput(#STR_MA_FADEIN, 62, 40, 48, 22, "0.0", 0, gColSurface)
+    DisableGadget(#STR_MA_FADEIN, #True)
+    TextGadget(#TXT_MA_FADEOUT_LBL, 124, 44, 56, 18, "Fade Out:")
+    SetGadgetColor(#TXT_MA_FADEOUT_LBL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MA_FADEOUT_LBL, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MA_FADEOUT_LBL, FontID(gFontBodySm))
+    CreateFluentInput(#STR_MA_FADEOUT, 182, 40, 48, 22, "0.0", 0, gColSurface)
+    DisableGadget(#STR_MA_FADEOUT, #True)
+    TextGadget(#TXT_MA_FADE_UNIT, 238, 44, 380, 18, "s  (drag handles on timeline for selected clip)")
+    SetGadgetColor(#TXT_MA_FADE_UNIT, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MA_FADE_UNIT, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MA_FADE_UNIT, FontID(gFontBodySm))
   CloseGadgetList()
+  UpdateMAFadeControls()
   
   ; Sticky Footer Action Bar
   CreateFluentCheckBox(#CHK_CUSTOM_SAVE_MA, #PAD, 602, 340, 22, "Save to custom folder (default: source folder)", gColCanvas)
@@ -1838,20 +1859,31 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   ; =====================================================================
   Define ev, folder.s, filePath.s, evG, evT
   Define cutShortcutsActive.b = #False
+  Define maShortcutsActive.b = #False
   
   Repeat
-    ; Manage Cut Video keyboard shortcuts & playback when switching tabs
-    If gActiveTab = 3 And Not cutShortcutsActive
-      AddKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Space, #MENU_CUT_KEY_PLAY)
-      AddKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_S, #MENU_CUT_KEY_SPLIT)
-      AddKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Delete, #MENU_CUT_KEY_DELETE)
-      cutShortcutsActive = #True
-    ElseIf gActiveTab <> 3 And cutShortcutsActive
+    ; Remove inactive tab keyboard shortcuts first to avoid clobbering shared keys (e.g. Delete)
+    If gActiveTab <> 3 And cutShortcutsActive
       RemoveKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Space)
       RemoveKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_S)
       RemoveKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Delete)
       CutStopPlayback(#False)
       cutShortcutsActive = #False
+    EndIf
+    If gActiveTab <> 4 And maShortcutsActive
+      RemoveKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Delete)
+      maShortcutsActive = #False
+    EndIf
+    ; Add active tab keyboard shortcuts
+    If gActiveTab = 3 And Not cutShortcutsActive
+      AddKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Space, #MENU_CUT_KEY_PLAY)
+      AddKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_S, #MENU_CUT_KEY_SPLIT)
+      AddKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Delete, #MENU_CUT_KEY_DELETE)
+      cutShortcutsActive = #True
+    EndIf
+    If gActiveTab = 4 And Not maShortcutsActive
+      AddKeyboardShortcut(#WIN_MAIN, #PB_Shortcut_Delete, #MENU_MA_KEY_DELETE)
+      maShortcutsActive = #True
     EndIf
     SyncFluentButtons()
     ev = WaitWindowEvent()
@@ -1971,6 +2003,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
             If gActiveTab = 3 : CutSplitAtPlayhead() : EndIf
           Case #MENU_CUT_KEY_DELETE
             If gActiveTab = 3 : CutDeleteSelectedClip() : EndIf
+          Case #MENU_MA_KEY_DELETE
+            If gActiveTab = 4
+              Define activeG = GetActiveGadget()
+              If activeG <> #STR_MA_FADEIN And activeG <> #STR_MA_FADEOUT
+                RemoveSelectedAudioItem()
+              EndIf
+            EndIf
         EndSelect
         
       Case #PB_Event_Gadget
@@ -2148,10 +2187,15 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #BTN_OPEN_FOLDER_MA : If evT = #PB_EventType_LeftClick : OpenFolder(gMALastSavePath) : EndIf
           Case #BTN_MA_MOVE_UP : If evT = #PB_EventType_LeftClick : MoveAudioItemUp() : EndIf
           Case #BTN_MA_MOVE_DOWN : If evT = #PB_EventType_LeftClick : MoveAudioItemDown() : EndIf
+          Case #BTN_MA_ADD_SILENCE : If evT = #PB_EventType_LeftClick : AddMASilenceClip() : EndIf
           Case #BTN_MA_REMOVE_ITEM : If evT = #PB_EventType_LeftClick : RemoveSelectedAudioItem() : EndIf
           Case #BTN_MA_RELOAD_LIST : If evT = #PB_EventType_LeftClick : ReloadAudioFolder() : EndIf
           Case #BTN_MA_SORT_AZ : If evT = #PB_EventType_LeftClick : DoAudioSortToggle() : EndIf
           Case #BTN_MA_VIEW : HandleMAViewSwitcherEvent(evT)
+          Case #STR_MA_FADEIN
+            If evT = #PB_EventType_Change Or evT = #PB_EventType_LostFocus : OnMAFadeInputChange(#True, Bool(evT = #PB_EventType_LostFocus)) : EndIf
+          Case #STR_MA_FADEOUT
+            If evT = #PB_EventType_Change Or evT = #PB_EventType_LostFocus : OnMAFadeInputChange(#False, Bool(evT = #PB_EventType_LostFocus)) : EndIf
           Case #CANVAS_MA_TIMELINE : HandleMATimelineEvent(evT)
           Case #LIST_MA_FILES
             If evT = #PB_EventType_LeftClick
@@ -2159,6 +2203,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
               gMASelAnchor = maSel
               gMASelStart = maSel
               gMASelEnd = maSel
+              UpdateMAFadeControls()
               ScrollMATimelineToClip(maSel)
               DrawMATimeline()
             ElseIf evT = #PB_EventType_LeftDoubleClick
