@@ -264,6 +264,28 @@ Enumeration Gadgets
   #TXT_STATUS_TR
   #TXT_TR_SYSUSAGE
   #TXT_TR_STATS
+  ; --- Download Video Tab ---
+  #STR_DL_URL
+  #BTN_DL_PASTE
+  #BTN_DL_FETCH
+  #TXT_DL_INFO
+  #TXT_DL_SIZES
+  #COMBO_DL_QUALITY
+  #COMBO_DL_FORMAT
+  #CHK_DL_SUBS
+  #CHK_DL_PLAYLIST
+  #CHK_DL_PROXY
+  #COMBO_DL_PROXY_TYPE
+  #STR_DL_PROXY_HOST
+  #STR_DL_PROXY_PORT
+  #EDIT_DL_LOG
+  #CHK_CUSTOM_SAVE_DL
+  #BTN_DL_START
+  #BTN_CANCEL_DL
+  #BTN_PLAY_DL
+  #BTN_OPEN_FOLDER_DL
+  #PROG_DL
+  #TXT_STATUS_DL
   
 EndEnumeration
 
@@ -283,6 +305,7 @@ EndEnumeration
 #TIMER_CUT_PLAY = 3
 #TIMER_MV_AUDIO = 4
 #TIMER_MA_PROBE = 5
+#TIMER_DL_UI = 6
 
 Enumeration Images
   #IMG_TAB_VIDEO
@@ -330,11 +353,16 @@ Global gCancelledReduce = #False
 Global gCancelledExtract = #False
 Global gFFmpegPath.s = ""
 Global gExifToolPath.s = ""
+Global gYtDlpPath.s = ""
 Global gAppDir.s = ""
 Global gLogFile.s = ""
 Global gSettingsFile.s = ""
 Global gTempDir.s = ""
 Global NewMap gLastTabDirs.s()
+Global gProxyEnabled.i = #False
+Global gProxyType.i    = 0 ; 0=SOCKS5, 1=HTTP
+Global gProxyHost.s    = "127.0.0.1"
+Global gProxyPort.s    = "10808"
 
 Declare GetFluentState(gadget)
 Declare SetFluentState(gadget, val)
@@ -352,9 +380,26 @@ Procedure InitPaths()
   gAppDir = GetPathPart(ProgramFilename())
   gFFmpegPath = gAppDir + "ffmpeg.exe"
   gExifToolPath = gAppDir + "exiftool.exe"
+  gYtDlpPath = gAppDir + "yt-dlp.exe"
   gLogFile = gAppDir + "alzara_debug.log"
   gSettingsFile = gAppDir + "alzara_settings.ini"
   gTempDir = GetTemporaryDirectory()
+EndProcedure
+
+Procedure SaveAppSettings()
+  If gSettingsFile = "" : ProcedureReturn : EndIf
+  If CreatePreferences(gSettingsFile)
+    PreferenceGroup("History")
+    ForEach gLastTabDirs()
+      WritePreferenceString(MapKey(gLastTabDirs()), gLastTabDirs())
+    Next
+    PreferenceGroup("Proxy")
+    WritePreferenceInteger("enabled", gProxyEnabled)
+    WritePreferenceInteger("type", gProxyType)
+    WritePreferenceString("host", gProxyHost)
+    WritePreferenceString("port", gProxyPort)
+    ClosePreferences()
+  EndIf
 EndProcedure
 
 Procedure LoadTabHistory()
@@ -366,6 +411,11 @@ Procedure LoadTabHistory()
         gLastTabDirs(PreferenceKeyName()) = PreferenceKeyValue()
       Wend
     EndIf
+    PreferenceGroup("Proxy")
+    gProxyEnabled = ReadPreferenceInteger("enabled", #False)
+    gProxyType    = ReadPreferenceInteger("type", 0)
+    gProxyHost    = ReadPreferenceString("host", "127.0.0.1")
+    gProxyPort    = ReadPreferenceString("port", "10808")
     ClosePreferences()
   EndIf
 EndProcedure
@@ -388,13 +438,7 @@ Procedure SaveTabLastDir(tabKey.s, path.s)
   EndIf
   If dir = "" : ProcedureReturn : EndIf
   gLastTabDirs(tabKey) = dir
-  If gSettingsFile <> "" And CreatePreferences(gSettingsFile)
-    PreferenceGroup("History")
-    ForEach gLastTabDirs()
-      WritePreferenceString(MapKey(gLastTabDirs()), gLastTabDirs())
-    Next
-    ClosePreferences()
-  EndIf
+  SaveAppSettings()
 EndProcedure
 
 Procedure WriteLog(msg.s)
@@ -499,9 +543,12 @@ Procedure.s GetExifToolVersion()
   ProcedureReturn result
 EndProcedure
 
+Declare.s GetYtDlpVersion()
+
 Procedure ShowAbout()
   Protected ver.s = GetFFmpegVersion()
   Protected exifVer.s = GetExifToolVersion()
+  Protected ytVer.s = GetYtDlpVersion()
   Protected msg.s = #APP_TITLE + #CRLF$
   msg + "Created by " + #APP_AUTHOR + #CRLF$ + #CRLF$
   msg + "This software is provided 'AS IS', without warranty of any kind," + #CRLF$
@@ -514,6 +561,11 @@ Procedure ShowAbout()
   msg + "Version: " + ver + #CRLF$
   msg + "Trademark of Fabrice Bellard. Licensed under the GNU GPL." + #CRLF$
   msg + "https://ffmpeg.org" + #CRLF$ + #CRLF$
+  msg + "[yt-dlp]" + #CRLF$
+  msg + "Used for downloading video and audio from YouTube and 1000+ sites." + #CRLF$
+  msg + "Version: " + ytVer + #CRLF$
+  msg + "Licensed under the Unlicense." + #CRLF$
+  msg + "https://github.com/yt-dlp/yt-dlp" + #CRLF$ + #CRLF$
   msg + "[ExifTool]" + #CRLF$
   msg + "Used for image metadata inspection and removal." + #CRLF$
   msg + "Version: " + exifVer + #CRLF$
@@ -523,8 +575,8 @@ Procedure ShowAbout()
   msg + "Used for offline audio/video to text transcription (Vulkan / CPU)." + #CRLF$
   msg + "https://github.com/handy-computer/transcribe.cpp" + #CRLF$
   msg + "https://huggingface.co/givia/whisper-large-v3-turbo-persian-gguf" + #CRLF$ + #CRLF$
-  msg + "Special thanks to the FFmpeg team, Phil Harvey, and all" + #CRLF$
-  msg + "open-source contributors for making these tools freely available."
+  msg + "Special thanks to the FFmpeg team, yt-dlp contributors, Phil Harvey," + #CRLF$
+  msg + "and all open-source contributors for making these tools freely available."
   MessageRequester("About " + #APP_NAME, msg)
 EndProcedure
 
@@ -962,6 +1014,7 @@ Global gCardTRTop.i, gCardTRModel.i, gCardTROut.i
 Global gCardICTop.i, gCardICOpts.i
 Global gCardISTop.i, gCardISScale.i, gCardISDim.i, gCardISAlgo.i
 Global gCardIMTop.i, gCardIMOpts.i
+Global gCardDLTop.i, gCardDLOpts.i, gCardDLProxy.i, gCardDLLog.i
 
 Global gLblVCFmt.i, gLblVCQual.i, gLblVCRes.i, gLblVCFPS.i, gLblVCPreset.i, gLblVCAudio.i
 Global gLblCutFPS.i
@@ -969,6 +1022,7 @@ Global gLblMAHint.i
 Global gLblACFmt.i, gLblACBit.i, gLblACSR.i, gLblACCh.i, gLblACNorm.i
 Global gLblACArtist.i, gLblACYear.i, gLblACDesc.i
 Global gLblTRHw.i
+Global gLblDLQual.i, gLblDLFmt.i, gLblDLHost.i, gLblDLPort.i
 
 XIncludeFile "FluentUI.pb"
 XIncludeFile "MergeVideo.pb"
@@ -980,6 +1034,7 @@ XIncludeFile "ImageMetadata.pb"
 XIncludeFile "AudioConvert.pb"
 XIncludeFile "MergeAudio.pb"
 XIncludeFile "TranscribeAudio.pb"
+XIncludeFile "DownloadVideo.pb"
 
 Procedure SyncFluentButtons()
   Protected i, g, en
@@ -1380,6 +1435,41 @@ Procedure LayoutAllTabs(dW, dH)
   ResizeFluentButton(#BTN_OPEN_FOLDER_IMGMETA, ofX, btnY, #OF_W, #BH)
   ResizeFluentProgress(#PROG_IMGMETA, #PAD, progY + 1, cw, 6)
   If IsGadget(#TXT_STATUS_IMGMETA) : ResizeGadget(#TXT_STATUS_IMGMETA, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 11: DOWNLOAD VIDEO ----------------
+  If gCardDLTop : ResizeCard(gCardDLTop, #PAD, 64, cw, 90) : EndIf
+  ResizeFluentInput(#STR_DL_URL, 56, 8, 474 + dW, 24)
+  ResizeFluentButton(#BTN_DL_PASTE, 538 + dW, 8, 76, 24)
+  ResizeFluentButton(#BTN_DL_FETCH, 622 + dW, 8, 86, 24)
+  ResizeFluentInfoBar(#TXT_DL_INFO, 12, 35, 696 + dW, 22)
+  ResizeFluentInfoBar(#TXT_DL_SIZES, 12, 60, 696 + dW, 22)
+  
+  colGap = 18
+  col2W = (cardIn - 28 - colGap) / 2
+  If gCardDLOpts : ResizeCard(gCardDLOpts, #PAD, 164, cw, 94) : EndIf
+  If gLblDLQual : ResizeGadget(gLblDLQual, 14, 10, col2W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_DL_QUALITY, 14, 30, col2W, 25)
+  If gLblDLFmt : ResizeGadget(gLblDLFmt, 14 + col2W + colGap, 10, col2W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_DL_FORMAT, 14 + col2W + colGap, 30, col2W, 25)
+  ResizeFluentCheckBox(#CHK_DL_SUBS, 14, 62, 260, 22)
+  ResizeFluentCheckBox(#CHK_DL_PLAYLIST, 290 + dW / 2, 62, 240, 22)
+  
+  If gCardDLProxy : ResizeCard(gCardDLProxy, #PAD, 268, cw, 56) : EndIf
+  If gLblDLHost : ResizeGadget(gLblDLHost, 316, 19, 34, 18) : EndIf
+  ResizeFluentInput(#STR_DL_PROXY_HOST, 352, 15, 200 + dW, 24)
+  If gLblDLPort : ResizeGadget(gLblDLPort, 562 + dW, 19, 36, 18) : EndIf
+  ResizeFluentInput(#STR_DL_PROXY_PORT, 600 + dW, 15, 104, 24)
+  
+  If gCardDLLog : ResizeCard(gCardDLLog, #PAD, 334, cw, 222 + dH) : EndIf
+  If IsGadget(#EDIT_DL_LOG) : ResizeGadget(#EDIT_DL_LOG, 12, 32, 696 + dW, 178 + dH) : EndIf
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_DL, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_DL_START, #PAD, btnY, 150, #BH)
+  If IsGadget(#BTN_CANCEL_DL) : ResizeGadget(#BTN_CANCEL_DL, #PAD + 158, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_PLAY_DL) : ResizeGadget(#BTN_PLAY_DL, plX, btnY, #PL_W, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_DL) : ResizeGadget(#BTN_OPEN_FOLDER_DL, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_DL, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_DL) : ResizeGadget(#TXT_STATUS_DL, #PAD, statY, cw, 18) : EndIf
 EndProcedure
 
 Procedure.i MainWindowCallback(hWnd, uMsg, wParam, lParam)
@@ -1388,6 +1478,14 @@ Procedure.i MainWindowCallback(hWnd, uMsg, wParam, lParam)
       If wParam
         ProcedureReturn 0
       EndIf
+      
+    Case #WM_NCACTIVATE
+      ; Prevent Windows from drawing a classic non-client border when focus changes
+      ProcedureReturn 1
+      
+    Case #WM_NCPAINT
+      ; Suppress default non-client frame painting on borderless window
+      ProcedureReturn 0
       
     Case #WM_GETMINMAXINFO
       Protected *mmi.MINMAXINFO = lParam
@@ -1443,6 +1541,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   If dwmLib
     Define cornerPref.l = 2 ; DWMWCP_ROUND (Windows 11)
     CallFunction(dwmLib, "DwmSetWindowAttribute", WindowID(#WIN_MAIN), 33, @cornerPref, 4)
+    Define borderNone.l = $FFFFFFFE ; DWMWA_COLOR_NONE (hide Win11 1px frame border)
+    CallFunction(dwmLib, "DwmSetWindowAttribute", WindowID(#WIN_MAIN), 34, @borderNone, 4)
     CloseLibrary(dwmLib)
   EndIf
   EnableWindowDrop(#WIN_MAIN, #PB_Drop_Files, #PB_Drag_Copy)
@@ -2240,6 +2340,84 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   CloseGadgetList()
   HideGadget(gPageContainers(10), #True)
   
+  ; ============================================
+  ; PAGE 11: DOWNLOAD VIDEO (yt-dlp + Proxy)
+  ; ============================================
+  gPageContainers(11) = ContainerGadget(#PB_Any, 200, 40, 760, 680, #PB_Container_Borderless)
+  SetGadgetColor(gPageContainers(11), #PB_Gadget_BackColor, gColCanvas)
+  CreatePageHeader(#PAD, 14, "Download Video", "Download video or audio from YouTube and 1000+ websites.")
+  
+  gCardDLTop = CreateCard(#PAD, 64, #CONTENT_W, 90)
+    tmpLbl = TextGadget(#PB_Any, 12, 11, 40, 18, "URL:")
+    SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
+    CreateFluentInput(#STR_DL_URL, 56, 8, 474, 24, "", 0, gColSurface)
+    CreateFluentButton(#BTN_DL_PASTE, 538, 8, 76, 24, "Paste", 1, gColSurface)
+    CreateFluentButton(#BTN_DL_FETCH, 622, 8, 86, 24, "Fetch Info", 1, gColSurface)
+    CreateFluentInfoBar(#TXT_DL_INFO, 12, 35, 696, 22, "Paste a video/audio URL (YouTube, X, Instagram, TikTok, etc.).", gColSurface)
+    CreateFluentInfoBar(#TXT_DL_SIZES, 12, 60, 696, 22, "Est. Size:  Click 'Fetch Info' to check sizes per quality.", gColSurface)
+  CloseGadgetList()
+  
+  gCardDLOpts = CreateCard(#PAD, 164, #CONTENT_W, 94)
+    gLblDLQual = TextGadget(#PB_Any, 14, 10, 336, 16, "Quality / Audio Mode") : SetGadgetColor(gLblDLQual, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblDLQual, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblDLQual, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_DL_QUALITY, 14, 30, 336, 25)
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "Best Available (Video + Audio)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "4K (2160p)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "2K (1440p)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "Full HD (1080p)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "HD (720p)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "SD (480p)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "Low (360p)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "Audio Only (MP3)")
+    AddGadgetItem(#COMBO_DL_QUALITY, -1, "Audio Only (M4A)")
+    SetGadgetState(#COMBO_DL_QUALITY, 0)
+    
+    gLblDLFmt = TextGadget(#PB_Any, 368, 10, 336, 16, "Output Container") : SetGadgetColor(gLblDLFmt, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblDLFmt, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblDLFmt, FontID(gFontBodySm))
+    CreateFluentCombo(#COMBO_DL_FORMAT, 368, 30, 336, 25)
+    AddGadgetItem(#COMBO_DL_FORMAT, -1, "MP4 (Best compatibility)")
+    AddGadgetItem(#COMBO_DL_FORMAT, -1, "MKV (Flexible)")
+    AddGadgetItem(#COMBO_DL_FORMAT, -1, "WebM")
+    SetGadgetState(#COMBO_DL_FORMAT, 0)
+    
+    CreateFluentCheckBox(#CHK_DL_SUBS, 14, 62, 260, 22, "Download subtitles (fa / en -> SRT)", gColSurface, #False)
+    CreateFluentCheckBox(#CHK_DL_PLAYLIST, 290, 62, 240, 22, "Download full playlist", gColSurface, #False)
+  CloseGadgetList()
+  
+  gCardDLProxy = CreateCard(#PAD, 268, #CONTENT_W, 56)
+    CreateFluentCheckBox(#CHK_DL_PROXY, 14, 16, 110, 22, "Use Proxy", gColSurface, gProxyEnabled)
+    CreateFluentCombo(#COMBO_DL_PROXY_TYPE, 174, 15, 126, 24)
+    AddGadgetItem(#COMBO_DL_PROXY_TYPE, -1, "SOCKS5")
+    AddGadgetItem(#COMBO_DL_PROXY_TYPE, -1, "HTTP")
+    SetGadgetState(#COMBO_DL_PROXY_TYPE, gProxyType)
+    gLblDLHost = TextGadget(#PB_Any, 316, 19, 34, 18, "Host:") : SetGadgetColor(gLblDLHost, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(gLblDLHost, FontID(gFontBodySm))
+    CreateFluentInput(#STR_DL_PROXY_HOST, 352, 15, 200, 24, gProxyHost, 0, gColSurface)
+    gLblDLPort = TextGadget(#PB_Any, 562, 19, 36, 18, "Port:") : SetGadgetColor(gLblDLPort, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(gLblDLPort, FontID(gFontBodySm))
+    CreateFluentInput(#STR_DL_PROXY_PORT, 600, 15, 104, 24, gProxyPort, #PB_String_Numeric, gColSurface)
+    UpdateDLProxyControlsState()
+  CloseGadgetList()
+  
+  gCardDLLog = CreateCard(#PAD, 334, #CONTENT_W, 222)
+    tmpLbl = TextGadget(#PB_Any, 12, 9, 200, 18, "Download Output / Log")
+    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    EditorGadget(#EDIT_DL_LOG, 12, 32, 696, 178, #PB_Editor_ReadOnly | #PB_Editor_WordWrap)
+    SetGadgetFont(#EDIT_DL_LOG, FontID(gFontMono))
+    SetGadgetColor(#EDIT_DL_LOG, #PB_Gadget_BackColor, gColSurfaceSub)
+    SetGadgetColor(#EDIT_DL_LOG, #PB_Gadget_FrontColor, gColText)
+  CloseGadgetList()
+  
+  CreateFluentCheckBox(#CHK_CUSTOM_SAVE_DL, #PAD, #CHK_Y, 320, 22, "Choose a different save location", gColCanvas)
+  CreateFluentButton(#BTN_DL_START, #PAD, #BTN_Y, 150, #BH, "Download", 0)
+  ButtonGadget(#BTN_CANCEL_DL, #PAD + 158, #BTN_Y, 90, #BH, "Cancel")
+  HideGadget(#BTN_CANCEL_DL, #True)
+  ButtonGadget(#BTN_PLAY_DL, #PL_X, #BTN_Y, #PL_W, #BH, "Play Video")
+  HideGadget(#BTN_PLAY_DL, #True)
+  ButtonGadget(#BTN_OPEN_FOLDER_DL, #OF_X, #BTN_Y, #OF_W, #BH, "Open Folder")
+  HideGadget(#BTN_OPEN_FOLDER_DL, #True)
+  CreateFluentProgress(#PROG_DL, #PAD, #PROG_Y + 1, #CONTENT_W, 6)
+  TextGadget(#TXT_STATUS_DL, #PAD, #STAT_Y, #CONTENT_W, 18, "Ready. Paste a URL and click Download (default folder: Downloads).")
+  SetGadgetColor(#TXT_STATUS_DL, #PB_Gadget_BackColor, gColCanvas) : SetGadgetFont(#TXT_STATUS_DL, FontID(gFontBodySm))
+  CloseGadgetList()
+  HideGadget(gPageContainers(11), #True)
+  
   ; =====================================================================
   ; EVENT LOOP
   ; =====================================================================
@@ -2286,6 +2464,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
         CutStopPlayback(#False)
         StopCutPreviewWorker()
         CleanupTranscribe()
+        CleanupDownloadVideo()
         WriteLog("=== " + #APP_NAME + " Closed ===")
         If gShlwapi : CloseLibrary(gShlwapi) : EndIf
         End
@@ -2364,6 +2543,9 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
             EndIf
       ; ---------------------------------------        
       Case #PB_Event_Timer
+        If EventTimer() = #TIMER_DL_UI
+          HandleDLTimer()
+        EndIf
         If EventTimer() = #TIMER_MV_PROBE
           HandleMVProbeTimer()
         ElseIf EventTimer() = #TIMER_MV_AUDIO
@@ -2535,6 +2717,44 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
           Case #CHK_TR_SEGMENTED : If evT = #PB_EventType_LeftClick : RefreshTranscribeOutputDisplay() : EndIf
           Case #EDIT_TR_OUTPUT : If evT = #PB_EventType_Change : UpdateTranscribeTextStats() : EndIf
           Case #BTN_TR_START : If evT = #PB_EventType_LeftClick : DoTranscribeAudio() : EndIf
+          ; --- Download Video Tab ---
+          Case #BTN_DL_PASTE
+            If evT = #PB_EventType_LeftClick
+              Define clipUrl.s = Trim(GetClipboardText())
+              If clipUrl <> ""
+                SetGadgetText(#STR_DL_URL, clipUrl)
+                SetGadgetText(#TXT_STATUS_DL, "URL pasted. Click Fetch Info or Download.")
+              EndIf
+            EndIf
+          Case #BTN_DL_FETCH
+            If evT = #PB_EventType_LeftClick : StartDLFetchInfo() : EndIf
+          Case #BTN_DL_START
+            If evT = #PB_EventType_LeftClick : StartDownloadVideo() : EndIf
+          Case #BTN_CANCEL_DL
+            If evT = #PB_EventType_LeftClick : CancelDownloadVideo() : EndIf
+          Case #BTN_PLAY_DL
+            If evT = #PB_EventType_LeftClick And gDLLastFile <> "" And FileSize(gDLLastFile) > 0
+              RunProgram(gDLLastFile)
+            EndIf
+          Case #BTN_OPEN_FOLDER_DL
+            If evT = #PB_EventType_LeftClick
+              If gDLLastFile <> "" And FileSize(gDLLastFile) > 0
+                OpenFolder(gDLLastFile)
+              ElseIf gDLOutputDir <> "" And FileSize(gDLOutputDir) = -2
+                RunProgram("explorer.exe", gDLOutputDir, "")
+              EndIf
+            EndIf
+          Case #COMBO_DL_QUALITY
+            UpdateDLFormatComboState()
+          Case #CHK_DL_PROXY
+            If evT = #PB_EventType_LeftClick
+              UpdateDLProxyControlsState()
+              SyncProxyFromUI()
+            EndIf
+          Case #COMBO_DL_PROXY_TYPE, #STR_DL_PROXY_HOST, #STR_DL_PROXY_PORT
+            If evT = #PB_EventType_Change Or evT = #PB_EventType_LostFocus
+              SyncProxyFromUI()
+            EndIf
           Case #BTN_TR_COPY : If evT = #PB_EventType_LeftClick : CopyTranscribeText() : EndIf
           Case #BTN_TR_SAVE_AS : If evT = #PB_EventType_LeftClick : SaveTranscribeAs() : EndIf
           Case #BTN_OPEN_FOLDER_TR : OpenFolder(gTRLastSavePath)

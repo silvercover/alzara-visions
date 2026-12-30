@@ -7,6 +7,7 @@ dist/
 ffmpeg.exe
 exiftool.exe
 exiftool_files/
+yt-dlp.exe
 alzara_debug.log
 alzara_settings.ini
 Alzara Visions.exe
