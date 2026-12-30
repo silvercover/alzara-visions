@@ -1524,20 +1524,35 @@ EndProcedure
 Procedure SetMAViewMode(mode)
   If mode < 0 Or mode > 2 : ProcedureReturn : EndIf
   gMAViewMode = mode
+  Protected cw = GadgetWidth(#CANVAS_MA_TIMELINE)
+  If cw < 696 : cw = 696 : EndIf
+  Protected listH = 176, timeH = 158, totalH = 342
+  If IsGadget(gCardMAMain)
+    Protected innerH = GadgetHeight(gCardMAMain)
+    If innerH >= 386
+      totalH = innerH - 44
+      listH = Int(totalH * 0.50)
+      If listH < 176 : listH = 176 : EndIf
+      timeH = totalH - listH - 8
+      If timeH < 158 : timeH = 158 : listH = totalH - timeH - 8 : EndIf
+    EndIf
+    cw = GadgetWidth(gCardMAMain) - 18
+    If cw < 696 : cw = 696 : EndIf
+  EndIf
   Select gMAViewMode
     Case 0 ; Both (List + Timeline)
       HideGadget(#LIST_MA_FILES, #False)
       HideGadget(#CANVAS_MA_TIMELINE, #False)
-      ResizeGadget(#LIST_MA_FILES, 12, 42, 696, 176)
-      ResizeGadget(#CANVAS_MA_TIMELINE, 12, 226, 696, 158)
+      ResizeGadget(#LIST_MA_FILES, 12, 42, cw, listH)
+      ResizeGadget(#CANVAS_MA_TIMELINE, 12, 42 + listH + 8, cw, timeH)
     Case 1 ; Timeline Only
       HideGadget(#LIST_MA_FILES, #True)
       HideGadget(#CANVAS_MA_TIMELINE, #False)
-      ResizeGadget(#CANVAS_MA_TIMELINE, 12, 42, 696, 342)
+      ResizeGadget(#CANVAS_MA_TIMELINE, 12, 42, cw, totalH)
     Case 2 ; List Only
       HideGadget(#CANVAS_MA_TIMELINE, #True)
       HideGadget(#LIST_MA_FILES, #False)
-      ResizeGadget(#LIST_MA_FILES, 12, 42, 696, 342)
+      ResizeGadget(#LIST_MA_FILES, 12, 42, cw, totalH)
   EndSelect
   DrawMAViewSwitcher()
   DrawFluentTable(#LIST_MA_FILES)

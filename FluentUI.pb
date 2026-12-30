@@ -74,7 +74,10 @@ Global gFontWelcome = 0
 ; --- Navigation State ---
 Global gActiveTab   = -1
 Global gHoverTab    = -1
-Global gHoverHdrBtn = -1 ; 0=Tools, 1=About, 2=Min, 3=Close
+Global gHoverHdrBtn = -1 ; 0=Tools, 1=About, 2=Min, 3=Max/Restore, 4=Close
+Global gWinLastW    = 960
+Global gWinLastH    = 720
+Global gWinIsMax    = #False
 Global gHeaderIcon  = 0
 Global gWelcomeContainer.i = 0
 
@@ -197,6 +200,73 @@ EndProcedure
 ; =====================================================================
 ; Draw Top Header Bar (860 x 40) - VectorDrawing
 ; =====================================================================
+Declare DrawFluentHeader()
+Declare DrawFluentSidebar()
+Declare DrawWelcomeScreen()
+Declare LayoutAllTabs(dW, dH)
+
+Procedure ToggleWindowMaximize()
+  If Not IsWindow(#WIN_MAIN) : ProcedureReturn : EndIf
+  If GetWindowState(#WIN_MAIN) = #PB_Window_Maximize
+    SetWindowState(#WIN_MAIN, #PB_Window_Normal)
+    gWinIsMax = #False
+  Else
+    SetWindowState(#WIN_MAIN, #PB_Window_Maximize)
+    gWinIsMax = #True
+  EndIf
+  gHoverHdrBtn = -1
+  DrawFluentHeader()
+EndProcedure
+
+Procedure LayoutMainWindow(forceRedraw = #False)
+  If Not IsWindow(#WIN_MAIN) : ProcedureReturn : EndIf
+  Protected winW = WindowWidth(#WIN_MAIN)
+  Protected winH = WindowHeight(#WIN_MAIN)
+  If winW < 960 : winW = 960 : EndIf
+  If winH < 720 : winH = 720 : EndIf
+  
+  Protected isMaxNow = Bool(GetWindowState(#WIN_MAIN) = #PB_Window_Maximize)
+  If Not forceRedraw And winW = gWinLastW And winH = gWinLastH And isMaxNow = gWinIsMax
+    ProcedureReturn
+  EndIf
+  gWinLastW = winW
+  gWinLastH = winH
+  gWinIsMax = isMaxNow
+  
+  Protected availW = winW - 200
+  Protected availH = winH - 40
+  If availW < 760 : availW = 760 : EndIf
+  If availH < 680 : availH = 680 : EndIf
+  
+  Protected dW = availW - 760
+  Protected dH = availH - 680
+  
+  If IsGadget(#CANVAS_HEADER)
+    ResizeGadget(#CANVAS_HEADER, 0, 0, winW, 40)
+    DrawFluentHeader()
+  EndIf
+  If IsGadget(#CANVAS_SIDEBAR)
+    ResizeGadget(#CANVAS_SIDEBAR, 0, 40, 200, availH)
+    DrawFluentSidebar()
+  EndIf
+  If gWelcomeContainer And IsGadget(gWelcomeContainer)
+    ResizeGadget(gWelcomeContainer, 200, 40, availW, availH)
+    If IsGadget(#CANVAS_WELCOME)
+      ResizeGadget(#CANVAS_WELCOME, 0, 0, availW, availH)
+      DrawWelcomeScreen()
+    EndIf
+  EndIf
+  
+  Protected i
+  For i = 0 To 10
+    If gPageContainers(i) And IsGadget(gPageContainers(i))
+      ResizeGadget(gPageContainers(i), 200, 40, availW, availH)
+    EndIf
+  Next
+  
+  LayoutAllTabs(dW, dH)
+EndProcedure
+
 Procedure DrawFluentHeader()
   If Not IsGadget(#CANVAS_HEADER) : ProcedureReturn : EndIf
   Protected w = GadgetWidth(#CANVAS_HEADER)
@@ -204,6 +274,7 @@ Procedure DrawFluentHeader()
   If w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected pw, ph
   GetCanvasPixelSize(#CANVAS_HEADER, @pw, @ph)
+  Protected isMax = Bool(GetWindowState(#WIN_MAIN) = #PB_Window_Maximize)
   
   Protected buf = CreateImage(#PB_Any, pw, ph, 24, gColSurface)
   If Not buf : ProcedureReturn : EndIf
@@ -220,35 +291,56 @@ Procedure DrawFluentHeader()
     AddPathBox(0, 0, w, 1)
     FillPath()
     
-    ; Right buttons hover pills
+    ; Right buttons hover pills (Tools, About)
     If gHoverHdrBtn = 0
-      AddRoundRectPath(w - 246, 7, 82, 26, 5)
+      AddRoundRectPath(w - 284, 7, 82, 26, 5)
       VectorSourceColor(VCol(gColSurfaceHover))
       FillPath()
     EndIf
     If gHoverHdrBtn = 1
-      AddRoundRectPath(w - 158, 7, 60, 26, 5)
+      AddRoundRectPath(w - 196, 7, 60, 26, 5)
       VectorSourceColor(VCol(gColSurfaceHover))
       FillPath()
     EndIf
     
     ; Divider before window controls
     VectorSourceColor(VCol(gColBorder))
-    AddPathBox(w - 90, 10, 1, 20)
+    AddPathBox(w - 128, 10, 1, 20)
     FillPath()
     
     ; Minimize button
     If gHoverHdrBtn = 2
+      AddRoundRectPath(w - 120, 7, 32, 26, 5)
+      VectorSourceColor(VCol(gColSurfaceHover))
+      FillPath()
+    EndIf
+    VectorSourceColor(VCol(gColTextMuted))
+    AddPathBox(w - 110, 21, 12, 1.8)
+    FillPath()
+    
+    ; Maximize / Restore button
+    If gHoverHdrBtn = 3
       AddRoundRectPath(w - 82, 7, 32, 26, 5)
       VectorSourceColor(VCol(gColSurfaceHover))
       FillPath()
     EndIf
     VectorSourceColor(VCol(gColTextMuted))
-    AddPathBox(w - 72, 21, 12, 1.8)
-    FillPath()
+    If isMax
+      MovePathCursor(w - 69, 16)
+      AddPathLine(w - 69, 14)
+      AddPathLine(w - 61, 14)
+      AddPathLine(w - 61, 22)
+      AddPathLine(w - 63, 22)
+      StrokePath(1.4)
+      AddPathBox(w - 71, 16, 8, 8)
+      StrokePath(1.4)
+    Else
+      AddPathBox(w - 71, 15, 10, 10)
+      StrokePath(1.4)
+    EndIf
     
     ; Close button
-    If gHoverHdrBtn = 3
+    If gHoverHdrBtn = 4
       AddRoundRectPath(w - 44, 7, 32, 26, 5)
       VectorSourceColor(RGBA($FE, $E2, $E2, 255))
       FillPath()
@@ -281,8 +373,8 @@ Procedure DrawFluentHeader()
     DrawText(DesktopScaledX(48), DesktopScaledY(12), #APP_TITLE, gColText)
     
     DrawingFont(FontID(gFontBodySm))
-    If gHoverHdrBtn = 0 : DrawText(DesktopScaledX(w - 234), DesktopScaledY(13), "Tools (Log)", gColText) : Else : DrawText(DesktopScaledX(w - 234), DesktopScaledY(13), "Tools (Log)", gColTextMuted) : EndIf
-    If gHoverHdrBtn = 1 : DrawText(DesktopScaledX(w - 144), DesktopScaledY(13), "About", gColText) : Else : DrawText(DesktopScaledX(w - 144), DesktopScaledY(13), "About", gColTextMuted) : EndIf
+    If gHoverHdrBtn = 0 : DrawText(DesktopScaledX(w - 272), DesktopScaledY(13), "Tools (Log)", gColText) : Else : DrawText(DesktopScaledX(w - 272), DesktopScaledY(13), "Tools (Log)", gColTextMuted) : EndIf
+    If gHoverHdrBtn = 1 : DrawText(DesktopScaledX(w - 182), DesktopScaledY(13), "About", gColText) : Else : DrawText(DesktopScaledX(w - 182), DesktopScaledY(13), "About", gColTextMuted) : EndIf
     StopDrawing()
   EndIf
   
@@ -297,22 +389,38 @@ Procedure HandleHeaderEvent(evType)
   Protected mx = DesktopUnscaledX(GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseX))
   Protected my = DesktopUnscaledY(GetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_MouseY))
   Protected w = GadgetWidth(#CANVAS_HEADER)
+  Protected isMax = Bool(GetWindowState(#WIN_MAIN) = #PB_Window_Maximize)
   Protected newHover = -1
   
   If my >= 6 And my <= 34
-    If mx >= w - 246 And mx <= w - 164
+    If mx >= w - 284 And mx <= w - 202
       newHover = 0
-    ElseIf mx >= w - 158 And mx <= w - 98
+    ElseIf mx >= w - 196 And mx <= w - 136
       newHover = 1
-    ElseIf mx >= w - 82 And mx <= w - 50
+    ElseIf mx >= w - 120 And mx <= w - 88
       newHover = 2
-    ElseIf mx >= w - 44 And mx <= w - 12
+    ElseIf mx >= w - 82 And mx <= w - 50
       newHover = 3
+    ElseIf mx >= w - 44 And mx <= w - 12
+      newHover = 4
     EndIf
   EndIf
   
   Select evType
     Case #PB_EventType_MouseMove
+      If Not isMax And my <= 5
+        If mx <= 8
+          SetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_Cursor, #PB_Cursor_LeftUpRightDown)
+        ElseIf mx >= w - 8
+          SetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_Cursor, #PB_Cursor_LeftDownRightUp)
+        Else
+          SetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_Cursor, #PB_Cursor_UpDown)
+        EndIf
+      ElseIf Not isMax And (mx <= 5 Or mx >= w - 5)
+        SetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_Cursor, #PB_Cursor_LeftRight)
+      Else
+        SetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_Cursor, #PB_Cursor_Default)
+      EndIf
       If newHover <> gHoverHdrBtn
         gHoverHdrBtn = newHover
         DrawFluentHeader()
@@ -322,8 +430,28 @@ Procedure HandleHeaderEvent(evType)
         gHoverHdrBtn = -1
         DrawFluentHeader()
       EndIf
-    Case #PB_EventType_LeftButtonDown
+      SetGadgetAttribute(#CANVAS_HEADER, #PB_Canvas_Cursor, #PB_Cursor_Default)
+    Case #PB_EventType_LeftDoubleClick
       If newHover = -1
+        ToggleWindowMaximize()
+      EndIf
+    Case #PB_EventType_LeftButtonDown
+      If Not isMax And my <= 5
+        ReleaseCapture_()
+        If mx <= 8
+          SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTTOPLEFT, 0)
+        ElseIf mx >= w - 8
+          SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTTOPRIGHT, 0)
+        Else
+          SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTTOP, 0)
+        EndIf
+      ElseIf Not isMax And mx <= 5
+        ReleaseCapture_()
+        SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTLEFT, 0)
+      ElseIf Not isMax And mx >= w - 5
+        ReleaseCapture_()
+        SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTRIGHT, 0)
+      ElseIf newHover = -1
         ReleaseCapture_()
         SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTCAPTION, 0)
       EndIf
@@ -339,6 +467,8 @@ Procedure HandleHeaderEvent(evType)
       ElseIf newHover = 2
         SetWindowState(#WIN_MAIN, #PB_Window_Minimize)
       ElseIf newHover = 3
+        ToggleWindowMaximize()
+      ElseIf newHover = 4
         PostEvent(#PB_Event_CloseWindow)
       EndIf
   EndSelect
@@ -520,6 +650,8 @@ EndProcedure
 Procedure HandleSidebarEvent(evType)
   Protected mx = DesktopUnscaledX(GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseX))
   Protected my = DesktopUnscaledY(GetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_MouseY))
+  Protected h = GadgetHeight(#CANVAS_SIDEBAR)
+  Protected isMax = Bool(GetWindowState(#WIN_MAIN) = #PB_Window_Maximize)
   Protected i, hit = -1
   
   If mx >= 12 And mx <= 188
@@ -532,6 +664,17 @@ Procedure HandleSidebarEvent(evType)
   
   Select evType
     Case #PB_EventType_MouseMove
+      If Not isMax And mx <= 5
+        If my >= h - 8
+          SetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_Cursor, #PB_Cursor_LeftDownRightUp)
+        Else
+          SetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_Cursor, #PB_Cursor_LeftRight)
+        EndIf
+      ElseIf Not isMax And my >= h - 5
+        SetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_Cursor, #PB_Cursor_UpDown)
+      Else
+        SetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_Cursor, #PB_Cursor_Default)
+      EndIf
       If hit <> gHoverTab
         gHoverTab = hit
         DrawFluentSidebar()
@@ -540,6 +683,19 @@ Procedure HandleSidebarEvent(evType)
       If gHoverTab <> -1
         gHoverTab = -1
         DrawFluentSidebar()
+      EndIf
+      SetGadgetAttribute(#CANVAS_SIDEBAR, #PB_Canvas_Cursor, #PB_Cursor_Default)
+    Case #PB_EventType_LeftButtonDown
+      If Not isMax And mx <= 5
+        ReleaseCapture_()
+        If my >= h - 8
+          SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTBOTTOMLEFT, 0)
+        Else
+          SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTLEFT, 0)
+        EndIf
+      ElseIf Not isMax And my >= h - 5
+        ReleaseCapture_()
+        SendMessage_(WindowID(#WIN_MAIN), #WM_NCLBUTTONDOWN, #HTBOTTOM, 0)
       EndIf
     Case #PB_EventType_LeftClick
       If hit >= 0
@@ -563,9 +719,10 @@ Procedure CreatePageHeader(x, y, title.s, subtitle.s, w = 720)
   SetGadgetColor(t2, #PB_Gadget_FrontColor, gColTextMuted)
 EndProcedure
 
-Procedure CreateCard(x, y, w, h)
-  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
-  DisableGadget(bg, #True)
+Global NewMap gFluentCardBg.i()
+
+Procedure DrawFluentCardBg(bg, w, h)
+  If Not IsGadget(bg) Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected pw, ph
   GetCanvasPixelSize(bg, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(bg))
@@ -584,21 +741,41 @@ Procedure CreateCard(x, y, w, h)
     StrokePath(1)
     StopVectorDrawing()
   EndIf
+EndProcedure
+
+Procedure CreateCard(x, y, w, h)
+  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
+  DisableGadget(bg, #True)
+  DrawFluentCardBg(bg, w, h)
   Protected c = ContainerGadget(#PB_Any, x + 3, y + 3, w - 6, h - 6, #PB_Container_Borderless)
   SetGadgetColor(c, #PB_Gadget_BackColor, gColSurface)
+  gFluentCardBg(Str(c)) = bg
   ProcedureReturn c
+EndProcedure
+
+Procedure ResizeCard(cardContainer, x, y, w, h)
+  If w < 20 : w = 20 : EndIf
+  If h < 20 : h = 20 : EndIf
+  If FindMapElement(gFluentCardBg(), Str(cardContainer))
+    Protected bg = gFluentCardBg()
+    If IsGadget(bg)
+      ResizeGadget(bg, x, y, w, h)
+      DrawFluentCardBg(bg, w, h)
+    EndIf
+  EndIf
+  If IsGadget(cardContainer)
+    ResizeGadget(cardContainer, x + 3, y + 3, w - 6, h - 6)
+  EndIf
 EndProcedure
 
 ; =====================================================================
 ; Fluent Input (Rounded 6px #CBD5E1 border + Borderless StringGadget)
 ; =====================================================================
 Global NewMap gFluentInputBg.i()
+Global NewMap gFluentInputCol.i()
 
-Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = -1)
-  If bgCol = -1 : bgCol = gColSurfaceSub : EndIf
-  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
-  gFluentInputBg(Str(gadget)) = bg
-  DisableGadget(bg, #True)
+Procedure DrawFluentInputBg(bg, w, h, bgCol)
+  If Not IsGadget(bg) Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected pw, ph
   GetCanvasPixelSize(bg, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(bg))
@@ -616,6 +793,15 @@ Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = 
     StrokePath(1)
     StopVectorDrawing()
   EndIf
+EndProcedure
+
+Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = -1)
+  If bgCol = -1 : bgCol = gColSurfaceSub : EndIf
+  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
+  gFluentInputBg(Str(gadget)) = bg
+  gFluentInputCol(Str(gadget)) = bgCol
+  DisableGadget(bg, #True)
+  DrawFluentInputBg(bg, w, h, bgCol)
   StringGadget(gadget, x + 8, y + 4, w - 16, h - 8, text, flags | #PB_String_BorderLess)
   SetGadgetColor(gadget, #PB_Gadget_BackColor, bgCol)
   SetGadgetColor(gadget, #PB_Gadget_FrontColor, gColText)
@@ -623,6 +809,24 @@ Procedure CreateFluentInput(gadget, x, y, w, h, text.s = "", flags = 0, bgCol = 
     SetGadgetFont(gadget, FontID(gFontMono))
   Else
     SetGadgetFont(gadget, FontID(gFontBody))
+  EndIf
+EndProcedure
+
+Procedure ResizeFluentInput(gadget, x, y, w, h)
+  If w < 24 : w = 24 : EndIf
+  If h < 18 : h = 18 : EndIf
+  Protected key.s = Str(gadget)
+  If FindMapElement(gFluentInputBg(), key)
+    Protected bg = gFluentInputBg()
+    Protected bgCol = gColSurfaceSub
+    If FindMapElement(gFluentInputCol(), key) : bgCol = gFluentInputCol() : EndIf
+    If IsGadget(bg)
+      ResizeGadget(bg, x, y, w, h)
+      DrawFluentInputBg(bg, w, h, bgCol)
+    EndIf
+  EndIf
+  If IsGadget(gadget)
+    ResizeGadget(gadget, x + 8, y + 4, w - 16, h - 8)
   EndIf
 EndProcedure
 
@@ -638,11 +842,16 @@ Procedure HideFluentInput(gadget, state)
 EndProcedure
 
 ; =====================================================================
-; Fluent ComboBox (Rounded 6px #CBD5E1 border)
+; Fluent ComboBox (Rounded 6px #CBD5E1 border + Clip Container)
 ; =====================================================================
-Procedure CreateFluentCombo(gadget, x, y, w, h)
-  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
-  DisableGadget(bg, #True)
+Structure FluentComboInfo
+  bg.i
+  clip.i
+EndStructure
+Global NewMap gFluentCombos.FluentComboInfo()
+
+Procedure DrawFluentComboBg(bg, w, h)
+  If Not IsGadget(bg) Or w <= 0 Or h <= 0 : ProcedureReturn : EndIf
   Protected pw, ph
   GetCanvasPixelSize(bg, @pw, @ph)
   If StartVectorDrawing(CanvasVectorOutput(bg))
@@ -660,10 +869,37 @@ Procedure CreateFluentCombo(gadget, x, y, w, h)
     StrokePath(1)
     StopVectorDrawing()
   EndIf
+EndProcedure
+
+Procedure CreateFluentCombo(gadget, x, y, w, h)
+  Protected bg = CanvasGadget(#PB_Any, x, y, w, h)
+  DisableGadget(bg, #True)
+  DrawFluentComboBg(bg, w, h)
   Protected clip = ContainerGadget(#PB_Any, x + 2, y + 2, w - 4, h - 4, #PB_Container_Borderless)
   ComboBoxGadget(gadget, -2, -2, w, h)
   SetGadgetFont(gadget, FontID(gFontBody))
   CloseGadgetList()
+  gFluentCombos(Str(gadget))\bg = bg
+  gFluentCombos(Str(gadget))\clip = clip
+EndProcedure
+
+Procedure ResizeFluentCombo(gadget, x, y, w, h)
+  If w < 40 : w = 40 : EndIf
+  If h < 20 : h = 20 : EndIf
+  If FindMapElement(gFluentCombos(), Str(gadget))
+    Protected bg = gFluentCombos()\bg
+    Protected clip = gFluentCombos()\clip
+    If IsGadget(bg)
+      ResizeGadget(bg, x, y, w, h)
+      DrawFluentComboBg(bg, w, h)
+    EndIf
+    If IsGadget(clip)
+      ResizeGadget(clip, x + 2, y + 2, w - 4, h - 4)
+    EndIf
+  EndIf
+  If IsGadget(gadget)
+    ResizeGadget(gadget, -2, -2, w, h)
+  EndIf
 EndProcedure
 
 ; =====================================================================
@@ -1458,5 +1694,50 @@ Procedure SetFluentInfoText(gadget, text.s)
     DrawFluentInfoBar(gadget)
   ElseIf IsGadget(gadget)
     SetGadgetText(gadget, text)
+  EndIf
+EndProcedure
+
+; =====================================================================
+; Responsive Resize Helpers for Custom Fluent Gadgets
+; =====================================================================
+Procedure ResizeFluentButton(gadget, x, y, w, h)
+  If IsGadget(gadget)
+    ResizeGadget(gadget, x, y, w, h)
+    DrawFluentButton(gadget)
+  EndIf
+EndProcedure
+
+Procedure ResizeFluentCheckBox(gadget, x, y, w, h)
+  If IsGadget(gadget)
+    ResizeGadget(gadget, x, y, w, h)
+    DrawFluentCheckBox(gadget)
+  EndIf
+EndProcedure
+
+Procedure ResizeFluentSlider(gadget, x, y, w, h)
+  If IsGadget(gadget)
+    ResizeGadget(gadget, x, y, w, h)
+    DrawFluentSlider(gadget)
+  EndIf
+EndProcedure
+
+Procedure ResizeFluentTable(gadget, x, y, w, h)
+  If IsGadget(gadget)
+    ResizeGadget(gadget, x, y, w, h)
+    DrawFluentTable(gadget)
+  EndIf
+EndProcedure
+
+Procedure ResizeFluentProgress(gadget, x, y, w, h)
+  If IsGadget(gadget)
+    ResizeGadget(gadget, x, y, w, h)
+    DrawFluentProgress(gadget)
+  EndIf
+EndProcedure
+
+Procedure ResizeFluentInfoBar(gadget, x, y, w, h)
+  If IsGadget(gadget)
+    ResizeGadget(gadget, x, y, w, h)
+    DrawFluentInfoBar(gadget)
   EndIf
 EndProcedure

@@ -2051,20 +2051,35 @@ EndProcedure
 Procedure SetMVViewMode(mode)
   If mode < 0 Or mode > 2 : ProcedureReturn : EndIf
   gMVViewMode = mode
+  Protected cw = GadgetWidth(#CANVAS_MV_TIMELINE)
+  If cw < 696 : cw = 696 : EndIf
+  Protected listH = 136, timeH = 198, totalH = 342
+  If IsGadget(gCardMVMain)
+    Protected innerH = GadgetHeight(gCardMVMain)
+    If innerH >= 386
+      totalH = innerH - 44
+      listH = Int(totalH * 0.40)
+      If listH < 136 : listH = 136 : EndIf
+      timeH = totalH - listH - 8
+      If timeH < 198 : timeH = 198 : listH = totalH - timeH - 8 : EndIf
+    EndIf
+    cw = GadgetWidth(gCardMVMain) - 18
+    If cw < 696 : cw = 696 : EndIf
+  EndIf
   Select gMVViewMode
     Case 0 ; Both (List + Timeline)
       HideGadget(#LIST_VIDEOS, #False)
       HideGadget(#CANVAS_MV_TIMELINE, #False)
-      ResizeGadget(#LIST_VIDEOS, 12, 42, 696, 136)
-      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 186, 696, 198)
+      ResizeGadget(#LIST_VIDEOS, 12, 42, cw, listH)
+      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 42 + listH + 8, cw, timeH)
     Case 1 ; Timeline Only
       HideGadget(#LIST_VIDEOS, #True)
       HideGadget(#CANVAS_MV_TIMELINE, #False)
-      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 42, 696, 342)
+      ResizeGadget(#CANVAS_MV_TIMELINE, 12, 42, cw, totalH)
     Case 2 ; List Only
       HideGadget(#CANVAS_MV_TIMELINE, #True)
       HideGadget(#LIST_VIDEOS, #False)
-      ResizeGadget(#LIST_VIDEOS, 12, 42, 696, 342)
+      ResizeGadget(#LIST_VIDEOS, 12, 42, cw, totalH)
   EndSelect
   DrawMVViewSwitcher()
   DrawFluentTable(#LIST_VIDEOS)

@@ -950,6 +950,26 @@ Procedure DoExtractAudio()
   HideGadget(#BTN_CANCEL_EXTRACT, #True)
 EndProcedure
 
+; --- Layout Card & Dynamic Label Handles for Responsive Resize ---
+Global gCardMVTop.i, gCardMVMain.i, gCardMVAudio.i
+Global gCardVSTop.i, gCardVSQual.i, gCardVSDim.i
+Global gCardVCTop.i, gCardVCMain.i, gCardVCAudio.i
+Global gCardCutTop.i, gCardCutMain.i, gCardCutOpts.i
+Global gCardMATop.i, gCardMAMain.i, gCardMAFmt.i
+Global gCardEATop.i, gCardEAFmt.i
+Global gCardACTop.i, gCardACOpts.i, gCardACVol.i, gCardACMeta.i
+Global gCardTRTop.i, gCardTRModel.i, gCardTROut.i
+Global gCardICTop.i, gCardICOpts.i
+Global gCardISTop.i, gCardISScale.i, gCardISDim.i, gCardISAlgo.i
+Global gCardIMTop.i, gCardIMOpts.i
+
+Global gLblVCFmt.i, gLblVCQual.i, gLblVCRes.i, gLblVCFPS.i, gLblVCPreset.i, gLblVCAudio.i
+Global gLblCutFPS.i
+Global gLblMAHint.i
+Global gLblACFmt.i, gLblACBit.i, gLblACSR.i, gLblACCh.i, gLblACNorm.i
+Global gLblACArtist.i, gLblACYear.i, gLblACDesc.i
+Global gLblTRHw.i
+
 XIncludeFile "FluentUI.pb"
 XIncludeFile "MergeVideo.pb"
 XIncludeFile "VideoConvert.pb"
@@ -1051,8 +1071,374 @@ WriteLog("=== " + #APP_TITLE + " Started ===")
 #OF_X      = #PAD + #CONTENT_W - #OF_W
 #PL_X      = #OF_X - #PL_W - #BG
 
+Procedure LayoutAllTabs(dW, dH)
+  Protected cw     = #CONTENT_W + dW
+  Protected chkY   = #CHK_Y + dH
+  Protected btnY   = #BTN_Y + dH
+  Protected progY  = #PROG_Y + dH
+  Protected statY  = #STAT_Y + dH
+  Protected ofX    = #PAD + cw - #OF_W
+  Protected plX    = ofX - #PL_W - #BG
+  Protected cardIn = cw - 6
+  Protected col2W, col3W, col4W, colGap
+  
+  ; ---------------- PAGE 0: MERGE VIDEO ----------------
+  If IsGadget(#BTN_MV_VIEW) : ResizeGadget(#BTN_MV_VIEW, #PAD + cw - 198, 20, 198, 28) : DrawMVViewSwitcher() : EndIf
+  If gCardMVTop : ResizeCard(gCardMVTop, #PAD, 64, cw, 44) : EndIf
+  ResizeFluentInput(#STR_FOLDER, 150, 10, 468 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE, 626 + dW, 10, 82, 24)
+  
+  If gCardMVMain : ResizeCard(gCardMVMain, #PAD, 116, cw, 392 + dH) : EndIf
+  If IsGadget(#TXT_MV_SUMMARY) : ResizeGadget(#TXT_MV_SUMMARY, 338, 13, 370 + dW, 18) : EndIf
+  SetMVViewMode(gMVViewMode)
+  
+  If gCardMVAudio : ResizeCard(gCardMVAudio, #PAD, 516 + dH, cw, 68) : EndIf
+  If IsGadget(#TXT_MV_AUDIO_NAME) : ResizeGadget(#TXT_MV_AUDIO_NAME, 188, 14, 206 + dW, 18) : EndIf
+  If IsGadget(#TXT_MV_FADEIN_LBL) : ResizeGadget(#TXT_MV_FADEIN_LBL, 400 + dW, 14, 46, 18) : EndIf
+  ResizeFluentInput(#STR_MV_FADEIN, 448 + dW, 10, 46, 24)
+  If IsGadget(#TXT_MV_FADEOUT_LBL) : ResizeGadget(#TXT_MV_FADEOUT_LBL, 502 + dW, 14, 54, 18) : EndIf
+  ResizeFluentInput(#STR_MV_FADEOUT, 558 + dW, 10, 46, 24)
+  If IsGadget(#TXT_MV_FADE_UNIT) : ResizeGadget(#TXT_MV_FADE_UNIT, 610 + dW, 14, 98, 18) : EndIf
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE, #PAD, btnY + 6, 340, 22)
+  If IsGadget(#BTN_CANCEL_MERGE) : ResizeGadget(#BTN_CANCEL_MERGE, #PAD + cw - 252, btnY, 86, #BH) : EndIf
+  ResizeFluentButton(#BTN_OPEN_FOLDER_MERGE, #PAD + cw - 270, btnY, #OF_W, #BH)
+  ResizeFluentButton(#BTN_MERGE, #PAD + cw - 156, btnY, 156, #BH)
+  ResizeFluentProgress(#PROG_MERGE, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_MERGE) : ResizeGadget(#TXT_STATUS_MERGE, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 1: VIDEO SIZE ----------------
+  If gCardVSTop : ResizeCard(gCardVSTop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_INPUT_FILE, 100, 8, 518 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_FILE, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_FILE_INFO, 12, 35, 696 + dW, 22)
+  
+  If gCardVSQual : ResizeCard(gCardVSQual, #PAD, 140, cw, 92) : EndIf
+  ResizeFluentCheckBox(#CHK_REDUCE_SIZE, 634 + dW, 10, 72, 22)
+  ResizeFluentSlider(#TRACK_SIZE, 68, 47, 482 + dW, 24)
+  If IsGadget(#TXT_SIZE_VAL) : ResizeGadget(#TXT_SIZE_VAL, 560 + dW, 50, 146, 18) : EndIf
+  
+  If gCardVSDim : ResizeCard(gCardVSDim, #PAD, 242, cw, 104) : EndIf
+  ResizeFluentCheckBox(#CHK_REDUCE_DIM, 634 + dW, 10, 72, 22)
+  ResizeFluentSlider(#TRACK_DIM, 68, 41, 482 + dW, 24)
+  If IsGadget(#TXT_DIM_NEW) : ResizeGadget(#TXT_DIM_NEW, 350 + dW / 2, 74, 340 + dW / 2, 18) : EndIf
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_R, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_REDUCE, #PAD, btnY, 140, #BH)
+  If IsGadget(#BTN_CANCEL_REDUCE) : ResizeGadget(#BTN_CANCEL_REDUCE, #PAD + 148, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_PLAY_VIDEO) : ResizeGadget(#BTN_PLAY_VIDEO, plX, btnY, #PL_W, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_REDUCE) : ResizeGadget(#BTN_OPEN_FOLDER_REDUCE, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_REDUCE, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_REDUCE) : ResizeGadget(#TXT_STATUS_REDUCE, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 2: VIDEO CONVERT ----------------
+  If gCardVCTop : ResizeCard(gCardVCTop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_VC_INPUT, 100, 8, 518 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_VC, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_VC_INFO, 12, 35, 696 + dW, 22)
+  
+  colGap = 18
+  col2W = (cardIn - 28 - colGap) / 2
+  col3W = (cardIn - 28 - colGap * 2) / 3
+  If gCardVCMain : ResizeCard(gCardVCMain, #PAD, 140, cw, 142) : EndIf
+  If gLblVCFmt : ResizeGadget(gLblVCFmt, 14, 12, col2W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_VC_FORMAT, 14, 32, col2W, 25)
+  If gLblVCQual : ResizeGadget(gLblVCQual, 14 + col2W + colGap, 12, col2W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_VC_QUALITY, 14 + col2W + colGap, 32, col2W, 25)
+  
+  If gLblVCRes : ResizeGadget(gLblVCRes, 14, 74, col3W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_VC_RES, 14, 94, col3W, 25)
+  If gLblVCFPS : ResizeGadget(gLblVCFPS, 14 + col3W + colGap, 74, col3W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_VC_FPS, 14 + col3W + colGap, 94, col3W, 25)
+  If gLblVCPreset : ResizeGadget(gLblVCPreset, 14 + (col3W + colGap) * 2, 74, col3W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_VC_PRESET, 14 + (col3W + colGap) * 2, 94, col3W, 25)
+  
+  If gCardVCAudio : ResizeCard(gCardVCAudio, #PAD, 292, cw, 74) : EndIf
+  If gLblVCAudio : ResizeGadget(gLblVCAudio, 14, 12, col2W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_VC_AUDIO, 14, 32, col2W, 25)
+  If IsGadget(#TXT_VC_HINT) : ResizeGadget(#TXT_VC_HINT, 14 + col2W + colGap, 36, col2W, 24) : EndIf
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_VC, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_VC_CONVERT, #PAD, btnY, 140, #BH)
+  If IsGadget(#BTN_CANCEL_VC) : ResizeGadget(#BTN_CANCEL_VC, #PAD + 148, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_PLAY_VC) : ResizeGadget(#BTN_PLAY_VC, plX, btnY, #PL_W, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_VC) : ResizeGadget(#BTN_OPEN_FOLDER_VC, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_VC, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_VC) : ResizeGadget(#TXT_STATUS_VC, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 3: CUT VIDEO ----------------
+  If gCardCutTop : ResizeCard(gCardCutTop, #PAD, 64, cw, 58) : EndIf
+  ResizeFluentInput(#STR_CUT_INPUT, 100, 6, 518 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_CUT, 626 + dW, 6, 82, 24)
+  ResizeFluentInfoBar(#TXT_CUT_INFO, 12, 32, 696 + dW, 20)
+  
+  If gCardCutMain : ResizeCard(gCardCutMain, #PAD, 128, cw, 376 + dH) : EndIf
+  If IsGadget(#CANVAS_CUT_PREVIEW) : ResizeGadget(#CANVAS_CUT_PREVIEW, 12, 10, 696 + dW, 212 + dH) : EndIf
+  If IsGadget(#TXT_CUT_TIME) : ResizeGadget(#TXT_CUT_TIME, 12, 230 + dH, 222, 18) : EndIf
+  ResizeFluentButton(#BTN_CUT_SET_START, 12, 252 + dH, 64, 24)
+  ResizeFluentButton(#BTN_CUT_SET_END, 80, 252 + dH, 64, 24)
+  If IsGadget(#TXT_CUT_SUMMARY) : ResizeGadget(#TXT_CUT_SUMMARY, 148, 256 + dH, 88, 16) : EndIf
+  
+  Protected cutCenter = cardIn / 2
+  ResizeFluentButton(#BTN_CUT_STEP_M5, cutCenter - 120, 240 + dH, 42, 28)
+  ResizeFluentButton(#BTN_CUT_STEP_M1, cutCenter - 74, 240 + dH, 42, 28)
+  If IsGadget(#BTN_CUT_PLAY_PAUSE) : ResizeGadget(#BTN_CUT_PLAY_PAUSE, cutCenter - 22, 232 + dH, 44, 44) : EndIf
+  ResizeFluentButton(#BTN_CUT_STEP_P1, cutCenter + 32, 240 + dH, 42, 28)
+  ResizeFluentButton(#BTN_CUT_STEP_P5, cutCenter + 78, 240 + dH, 42, 28)
+  
+  ResizeFluentButton(#BTN_CUT_SPLIT, 500 + dW, 240 + dH, 72, 28)
+  ResizeFluentButton(#BTN_CUT_DELETE_CLIP, 576 + dW, 240 + dH, 64, 28)
+  ResizeFluentButton(#BTN_CUT_CLEAR_CUTS, 644 + dW, 240 + dH, 64, 28)
+  If IsGadget(#CANVAS_CUT_TIMELINE) : ResizeGadget(#CANVAS_CUT_TIMELINE, 12, 284 + dH, 696 + dW, 82) : EndIf
+  DrawCutPreview()
+  DrawCutPlayButton()
+  DrawCutTimeline()
+  
+  If gCardCutOpts : ResizeCard(gCardCutOpts, #PAD, 510 + dH, cw, 48) : EndIf
+  If gLblCutFPS : ResizeGadget(gLblCutFPS, 478 + dW, 15, 80, 18) : EndIf
+  ResizeFluentCombo(#COMBO_CUT_FPS, 560 + dW, 12, 146, 24)
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_CUT, #PAD, chkY, 260, 22)
+  If IsGadget(#TXT_CUT_SEL) : ResizeGadget(#TXT_CUT_SEL, #PAD + 266, chkY + 3, cw - 266, 18) : EndIf
+  ResizeFluentButton(#BTN_CUT_START, #PAD, btnY, 140, #BH)
+  If IsGadget(#BTN_CANCEL_CUT) : ResizeGadget(#BTN_CANCEL_CUT, #PAD + 148, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_PLAY_CUT) : ResizeGadget(#BTN_PLAY_CUT, plX, btnY, #PL_W, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_CUT) : ResizeGadget(#BTN_OPEN_FOLDER_CUT, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_CUT, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_CUT) : ResizeGadget(#TXT_STATUS_CUT, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 4: MERGE AUDIO ----------------
+  If IsGadget(#BTN_MA_VIEW) : ResizeGadget(#BTN_MA_VIEW, #PAD + cw - 198, 20, 198, 28) : DrawMAViewSwitcher() : EndIf
+  If gCardMATop : ResizeCard(gCardMATop, #PAD, 64, cw, 44) : EndIf
+  ResizeFluentInput(#STR_MA_FOLDER, 150, 10, 468 + dW, 24)
+  ResizeFluentButton(#BTN_MA_BROWSE, 626 + dW, 10, 82, 24)
+  
+  If gCardMAMain : ResizeCard(gCardMAMain, #PAD, 116, cw, 392 + dH) : EndIf
+  If IsGadget(#TXT_MA_SUMMARY) : ResizeGadget(#TXT_MA_SUMMARY, 400, 13, 308 + dW, 18) : EndIf
+  SetMAViewMode(gMAViewMode)
+  
+  If gCardMAFmt : ResizeCard(gCardMAFmt, #PAD, 516 + dH, cw, 68) : EndIf
+  If gLblMAHint : ResizeGadget(gLblMAHint, 448 + dW, 13, 260, 18) : EndIf
+  If IsGadget(#TXT_MA_FADE_UNIT) : ResizeGadget(#TXT_MA_FADE_UNIT, 238, 44, 380 + dW, 18) : EndIf
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_MA, #PAD, btnY + 6, 340, 22)
+  If IsGadget(#BTN_CANCEL_MA) : ResizeGadget(#BTN_CANCEL_MA, #PAD + cw - 252, btnY, 86, #BH) : EndIf
+  ResizeFluentButton(#BTN_OPEN_FOLDER_MA, #PAD + cw - 270, btnY, #OF_W, #BH)
+  ResizeFluentButton(#BTN_MA_MERGE, #PAD + cw - 156, btnY, 156, #BH)
+  ResizeFluentProgress(#PROG_MA, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_MA) : ResizeGadget(#TXT_STATUS_MA, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 5: EXTRACT AUDIO ----------------
+  If gCardEATop : ResizeCard(gCardEATop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_AUDIO_INPUT, 100, 8, 518 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_AUDIO, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_AUDIO_INFO, 12, 35, 696 + dW, 22)
+  
+  If gCardEAFmt : ResizeCard(gCardEAFmt, #PAD, 140, cw, 60) : EndIf
+  ResizeFluentCombo(#COMBO_FORMAT, 120, 17, 290 + dW, 25)
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_A, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_EXTRACT, #PAD, btnY, 140, #BH)
+  If IsGadget(#BTN_CANCEL_EXTRACT) : ResizeGadget(#BTN_CANCEL_EXTRACT, #PAD + 148, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_PLAY_AUDIO) : ResizeGadget(#BTN_PLAY_AUDIO, plX, btnY, #PL_W, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_AUDIO) : ResizeGadget(#BTN_OPEN_FOLDER_AUDIO, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_AUDIO, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_AUDIO) : ResizeGadget(#TXT_STATUS_AUDIO, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 6: AUDIO CONVERT ----------------
+  If gCardACTop : ResizeCard(gCardACTop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_AC_INPUT, 100, 8, 518 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_AC, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_AC_INFO, 12, 35, 696 + dW, 22)
+  
+  colGap = 16
+  col4W = (cardIn - 28 - colGap * 3) / 4
+  If gCardACOpts : ResizeCard(gCardACOpts, #PAD, 140, cw, 70) : EndIf
+  If gLblACFmt : ResizeGadget(gLblACFmt, 14, 10, col4W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_AC_FORMAT, 14, 30, col4W, 25)
+  If gLblACBit : ResizeGadget(gLblACBit, 14 + (col4W + colGap), 10, col4W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_AC_BITRATE, 14 + (col4W + colGap), 30, col4W, 25)
+  If gLblACSR : ResizeGadget(gLblACSR, 14 + (col4W + colGap) * 2, 10, col4W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_AC_SAMPLERATE, 14 + (col4W + colGap) * 2, 30, col4W, 25)
+  If gLblACCh : ResizeGadget(gLblACCh, 14 + (col4W + colGap) * 3, 10, col4W, 16) : EndIf
+  ResizeFluentCombo(#COMBO_AC_CHANNELS, 14 + (col4W + colGap) * 3, 30, col4W, 25)
+  
+  If gCardACVol : ResizeCard(gCardACVol, #PAD, 220, cw, 68) : EndIf
+  ResizeFluentSlider(#TRACK_AC_VOLUME, 14, 32, 320 + dW, 24)
+  If IsGadget(#TXT_AC_VOLUME_VAL) : ResizeGadget(#TXT_AC_VOLUME_VAL, 342 + dW, 35, 118, 18) : EndIf
+  If gLblACNorm : ResizeGadget(gLblACNorm, 474 + dW, 10, 232, 16) : EndIf
+  ResizeFluentCombo(#COMBO_AC_NORM, 474 + dW, 30, 232, 25)
+  
+  colGap = 20
+  Protected halfAC = (cardIn - 28 - colGap) / 2
+  Protected rightAC = 14 + halfAC + colGap
+  If gCardACMeta : ResizeCard(gCardACMeta, #PAD, 298, cw, 146) : EndIf
+  ResizeFluentInput(#STR_AC_META_TITLE, 60, 38, halfAC - 46, 25)
+  If gLblACArtist : ResizeGadget(gLblACArtist, rightAC, 42, 42, 18) : EndIf
+  ResizeFluentInput(#STR_AC_META_ARTIST, rightAC + 46, 38, halfAC - 46, 25)
+  ResizeFluentInput(#STR_AC_META_ALBUM, 60, 70, halfAC - 46, 25)
+  If gLblACYear : ResizeGadget(gLblACYear, rightAC, 74, 42, 18) : EndIf
+  ResizeFluentInput(#STR_AC_META_YEAR, rightAC + 46, 70, halfAC - 46, 25)
+  ResizeFluentInput(#STR_AC_META_GENRE, 60, 102, 150 + dW / 3, 25)
+  If gLblACDesc : ResizeGadget(gLblACDesc, 230 + dW / 3, 106, 70, 18) : EndIf
+  ResizeFluentInput(#STR_AC_META_DESC, 304 + dW / 3, 102, cardIn - 14 - (304 + dW / 3), 25)
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_AC, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_AC_CONVERT, #PAD, btnY, 140, #BH)
+  If IsGadget(#BTN_CANCEL_AC) : ResizeGadget(#BTN_CANCEL_AC, #PAD + 148, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_AC) : ResizeGadget(#BTN_OPEN_FOLDER_AC, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_AC, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_AC) : ResizeGadget(#TXT_STATUS_AC, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 7: AUDIO TO TEXT ----------------
+  If gCardTRTop : ResizeCard(gCardTRTop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_TR_INPUT, 12, 8, 606 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_TR, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_TR_INFO, 12, 35, 696 + dW, 22)
+  
+  If gCardTRModel : ResizeCard(gCardTRModel, #PAD, 138, cw, 80) : EndIf
+  ResizeFluentInput(#STR_TR_MODEL, 68, 10, 550 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_TR_MODEL, 626 + dW, 10, 82, 24)
+  ResizeFluentCombo(#COMBO_TR_LANG, 86, 44, 210 + dW / 2, 24)
+  If gLblTRHw : ResizeGadget(gLblTRHw, 326 + dW / 2, 47, 68, 18) : EndIf
+  ResizeFluentCombo(#COMBO_TR_DEVICE, 398 + dW / 2, 44, cardIn - 14 - (398 + dW / 2), 24)
+  
+  If gCardTROut : ResizeCard(gCardTROut, #PAD, 226, cw, 356 + dH) : EndIf
+  ResizeFluentCheckBox(#CHK_TR_SEGMENTED, 386 + dW, 8, 112, 22)
+  ResizeFluentButton(#BTN_TR_COPY, 506 + dW, 6, 96, 26)
+  ResizeFluentButton(#BTN_TR_SAVE_AS, 610 + dW, 6, 98, 26)
+  If IsGadget(#EDIT_TR_OUTPUT) : ResizeGadget(#EDIT_TR_OUTPUT, 12, 38, 696 + dW, 286 + dH) : EndIf
+  If IsGadget(#TXT_TR_STATS) : ResizeGadget(#TXT_TR_STATS, 340 + dW, 330 + dH, 368, 18) : EndIf
+  
+  ResizeFluentButton(#BTN_TR_START, #PAD, btnY, 150, #BH)
+  If IsGadget(#BTN_CANCEL_TR) : ResizeGadget(#BTN_CANCEL_TR, #PAD + 158, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_TR) : ResizeGadget(#BTN_OPEN_FOLDER_TR, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_TR, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_TR) : ResizeGadget(#TXT_STATUS_TR, #PAD, statY, 500 + dW, 18) : EndIf
+  If IsGadget(#TXT_TR_SYSUSAGE) : ResizeGadget(#TXT_TR_SYSUSAGE, #PAD + 505 + dW, statY, 215, 18) : EndIf
+  
+  ; ---------------- PAGE 8: IMAGE CONVERT ----------------
+  If gCardICTop : ResizeCard(gCardICTop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_IMG_INPUT, 150, 8, 468 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_IMG, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_IMG_INFO, 12, 35, 696 + dW, 22)
+  
+  If gCardICOpts : ResizeCard(gCardICOpts, #PAD, 136, cw, 54) : EndIf
+  ResizeFluentSlider(#TRACK_IMG_QUALITY, 380, 14, 270 + dW, 24)
+  If IsGadget(#TXT_IMG_QUALITY_VAL) : ResizeGadget(#TXT_IMG_QUALITY_VAL, 658 + dW, 17, 48, 18) : EndIf
+  
+  ResizeFluentTable(#LIST_IMG_FILES, #PAD, 198, cw, chkY - 206)
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_IMG, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_IMG_CONVERT, #PAD, btnY, 140, #BH)
+  If IsGadget(#BTN_CANCEL_IMG) : ResizeGadget(#BTN_CANCEL_IMG, #PAD + 148, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_IMG) : ResizeGadget(#BTN_OPEN_FOLDER_IMG, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_IMG, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_IMG) : ResizeGadget(#TXT_STATUS_IMG, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 9: IMAGE SIZE ----------------
+  If gCardISTop : ResizeCard(gCardISTop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_IMGSZ_INPUT, 150, 8, 468 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_IMGSZ, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_IMGSZ_INFO, 12, 35, 696 + dW, 22)
+  
+  If gCardISScale : ResizeCard(gCardISScale, #PAD, 136, cw, 80) : EndIf
+  ResizeFluentCheckBox(#CHK_IMGSZ_SLIDER, 634 + dW, 6, 72, 22)
+  ResizeFluentSlider(#TRACK_IMGSZ_SCALE, 64, 29, 558 + dW, 24)
+  If IsGadget(#TXT_IMGSZ_NEW) : ResizeGadget(#TXT_IMGSZ_NEW, 350 + dW / 2, 56, 340 + dW / 2, 16) : EndIf
+  
+  If gCardISDim : ResizeCard(gCardISDim, #PAD, 222, cw, 46) : EndIf
+  If gCardISAlgo : ResizeCard(gCardISAlgo, #PAD, 274, cw, 46) : EndIf
+  ResizeFluentSlider(#TRACK_IMGSZ_QUALITY, 452, 11, 204 + dW, 24)
+  If IsGadget(#TXT_IMGSZ_QUALITY_VAL) : ResizeGadget(#TXT_IMGSZ_QUALITY_VAL, 662 + dW, 14, 44, 18) : EndIf
+  
+  ResizeFluentTable(#LIST_IMGSZ_FILES, #PAD, 326, cw, chkY - 332)
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_IMGSZ, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_IMGSZ_RESIZE, #PAD, btnY, 140, #BH)
+  If IsGadget(#BTN_CANCEL_IMGSZ) : ResizeGadget(#BTN_CANCEL_IMGSZ, #PAD + 148, btnY, 90, #BH) : EndIf
+  If IsGadget(#BTN_OPEN_FOLDER_IMGSZ) : ResizeGadget(#BTN_OPEN_FOLDER_IMGSZ, ofX, btnY, #OF_W, #BH) : EndIf
+  ResizeFluentProgress(#PROG_IMGSZ, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_IMGSZ) : ResizeGadget(#TXT_STATUS_IMGSZ, #PAD, statY, cw, 18) : EndIf
+  
+  ; ---------------- PAGE 10: METADATA REMOVER ----------------
+  If gCardIMTop : ResizeCard(gCardIMTop, #PAD, 64, cw, 66) : EndIf
+  ResizeFluentInput(#STR_IMGMETA_INPUT, 150, 8, 468 + dW, 24)
+  ResizeFluentButton(#BTN_BROWSE_IMGMETA, 626 + dW, 8, 82, 24)
+  ResizeFluentInfoBar(#TXT_IMGMETA_INFO, 12, 35, 696 + dW, 22)
+  
+  If gCardIMOpts : ResizeCard(gCardIMOpts, #PAD, 136, cw, 54) : EndIf
+  ResizeFluentCheckBox(#CHK_IMGMETA_KEEP_ORIENT, 248 + dW / 3, 16, 175, 22)
+  ResizeFluentCheckBox(#CHK_IMGMETA_OVERWRITE, 456 + (dW * 2) / 3, 16, 230, 22)
+  
+  ResizeFluentTable(#LIST_IMGMETA_FILES, #PAD, 198, cw, chkY - 206)
+  ResizeFluentTable(#LIST_IMGMETA_PREVIEW, #PAD, 198, cw, chkY - 206)
+  
+  ResizeFluentCheckBox(#CHK_CUSTOM_SAVE_IMGMETA, #PAD, chkY, 320, 22)
+  ResizeFluentButton(#BTN_IMGMETA_REMOVE, #PAD, btnY, 155, #BH)
+  If IsGadget(#BTN_CANCEL_IMGMETA) : ResizeGadget(#BTN_CANCEL_IMGMETA, #PAD + 163, btnY, 90, #BH) : EndIf
+  ResizeFluentButton(#BTN_OPEN_FOLDER_IMGMETA, ofX, btnY, #OF_W, #BH)
+  ResizeFluentProgress(#PROG_IMGMETA, #PAD, progY + 1, cw, 6)
+  If IsGadget(#TXT_STATUS_IMGMETA) : ResizeGadget(#TXT_STATUS_IMGMETA, #PAD, statY, cw, 18) : EndIf
+EndProcedure
+
+Procedure.i MainWindowCallback(hWnd, uMsg, wParam, lParam)
+  Select uMsg
+    Case #WM_NCCALCSIZE
+      If wParam
+        ProcedureReturn 0
+      EndIf
+      
+    Case #WM_GETMINMAXINFO
+      Protected *mmi.MINMAXINFO = lParam
+      If *mmi
+        *mmi\ptMinTrackSize\x = DesktopScaledX(960)
+        *mmi\ptMinTrackSize\y = DesktopScaledY(720)
+        Protected hMon = MonitorFromWindow_(hWnd, #MONITOR_DEFAULTTONEAREST)
+        If hMon
+          Protected mi.MONITORINFO
+          mi\cbSize = SizeOf(MONITORINFO)
+          If GetMonitorInfo_(hMon, @mi)
+            *mmi\ptMaxPosition\x = mi\rcWork\left - mi\rcMonitor\left
+            *mmi\ptMaxPosition\y = mi\rcWork\top - mi\rcMonitor\top
+            *mmi\ptMaxSize\x = mi\rcWork\right - mi\rcWork\left
+            *mmi\ptMaxSize\y = mi\rcWork\bottom - mi\rcWork\top
+          EndIf
+        EndIf
+        ProcedureReturn 0
+      EndIf
+      
+    Case #WM_NCHITTEST
+      If IsZoomed_(hWnd) = 0
+        Protected rc.RECT
+        GetWindowRect_(hWnd, @rc)
+        Protected mx = lParam & $FFFF
+        If mx >= 32768 : mx - 65536 : EndIf
+        Protected my = (lParam >> 16) & $FFFF
+        If my >= 32768 : my - 65536 : EndIf
+        Protected border = DesktopScaledX(6)
+        Protected onL = Bool(mx >= rc\left And mx < rc\left + border)
+        Protected onR = Bool(mx <= rc\right And mx > rc\right - border)
+        Protected onT = Bool(my >= rc\top And my < rc\top + border)
+        Protected onB = Bool(my <= rc\bottom And my > rc\bottom - border)
+        
+        If onT And onL : ProcedureReturn #HTTOPLEFT : EndIf
+        If onT And onR : ProcedureReturn #HTTOPRIGHT : EndIf
+        If onB And onL : ProcedureReturn #HTBOTTOMLEFT : EndIf
+        If onB And onR : ProcedureReturn #HTBOTTOMRIGHT : EndIf
+        If onL : ProcedureReturn #HTLEFT : EndIf
+        If onR : ProcedureReturn #HTRIGHT : EndIf
+        If onT : ProcedureReturn #HTTOP : EndIf
+        If onB : ProcedureReturn #HTBOTTOM : EndIf
+      EndIf
+  EndSelect
+  ProcedureReturn #PB_ProcessPureBasicEvents
+EndProcedure
+
 If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB_Window_ScreenCentered)
-  SetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE, GetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE) | #WS_MINIMIZEBOX)
+  SetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE, GetWindowLongPtr_(WindowID(#WIN_MAIN), #GWL_STYLE) | #WS_MINIMIZEBOX | #WS_MAXIMIZEBOX | #WS_THICKFRAME)
+  SetWindowCallback(@MainWindowCallback(), #WIN_MAIN)
+  SmartWindowRefresh(#WIN_MAIN, #True)
   Define dwmLib = OpenLibrary(#PB_Any, "dwmapi.dll")
   If dwmLib
     Define cornerPref.l = 2 ; DWMWCP_ROUND (Windows 11)
@@ -1106,7 +1492,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   CanvasGadget(#BTN_MV_VIEW, #PAD + #CONTENT_W - 198, 20, 198, 28)
   DrawMVViewSwitcher()
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
+  gCardMVTop = CreateCard(#PAD, 64, #CONTENT_W, 44)
     CreateFluentCombo(#COMBO_MV_MODE, 12, 10, 130, 24)
     AddGadgetItem(#COMBO_MV_MODE, -1, "Single File")
     AddGadgetItem(#COMBO_MV_MODE, -1, "Folder (Batch)")
@@ -1116,7 +1502,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentButton(#BTN_BROWSE, 626, 10, 82, 24, "Browse...", 1, gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 392)
+  gCardMVMain = CreateCard(#PAD, 116, #CONTENT_W, 392)
     ; Unified toolbar for List & Timeline
     CreateFluentButton(#BTN_SORT_AZ, 12, 8, 76, 26, "Sort A-Z", 1, gColSurface)
     CreateFluentButton(#BTN_RELOAD_LIST, 94, 8, 64, 26, "Reload", 1, gColSurface)
@@ -1131,7 +1517,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   CloseGadgetList()
   
   ; Dedicated Audio Track Card (all audio controls grouped together)
-  tmpCard = CreateCard(#PAD, 516, #CONTENT_W, 68)
+  gCardMVAudio = CreateCard(#PAD, 516, #CONTENT_W, 68)
     CreateFluentButton(#BTN_MV_ADD_AUDIO, 12, 9, 98, 26, "+ Add Music", 1, gColSurface)
     CreateFluentButton(#BTN_MV_CLEAR_AUDIO, 116, 9, 64, 26, "Remove", 2, gColSurface)
     SetFluentButtonDisabled(#BTN_MV_CLEAR_AUDIO, #True)
@@ -1172,7 +1558,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(1), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Video Size", "Compress MP4 video file size and scale resolution.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardVSTop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     tmpLbl = TextGadget(#PB_Any, 12, 11, 85, 18, "Input Video:")
     SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
     CreateFluentInput(#STR_INPUT_FILE, 100, 8, 518, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
@@ -1180,7 +1566,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_FILE_INFO, 12, 35, 696, 22, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 140, #CONTENT_W, 92)
+  gCardVSQual = CreateCard(#PAD, 140, #CONTENT_W, 92)
     tmpLbl = TextGadget(#PB_Any, 14, 12, 260, 18, "Target File Size / Quality")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
     CreateFluentCheckBox(#CHK_REDUCE_SIZE, 634, 10, 72, 22, "Enable", gColSurface)
@@ -1191,7 +1577,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     SetGadgetColor(#TXT_SIZE_VAL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_SIZE_VAL, #PB_Gadget_FrontColor, gColPrimary) : SetGadgetFont(#TXT_SIZE_VAL, FontID(gFontBodySm))
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 242, #CONTENT_W, 104)
+  gCardVSDim = CreateCard(#PAD, 242, #CONTENT_W, 104)
     tmpLbl = TextGadget(#PB_Any, 14, 12, 260, 18, "Resolution Scaling")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
     CreateFluentCheckBox(#CHK_REDUCE_DIM, 634, 10, 72, 22, "Enable", gColSurface)
@@ -1229,7 +1615,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(2), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Video Convert", "Convert video formats, adjust quality, resolution, frame rate, and audio.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardVCTop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     tmpLbl = TextGadget(#PB_Any, 12, 11, 85, 18, "Input Video:")
     SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
     CreateFluentInput(#STR_VC_INPUT, 100, 8, 518, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
@@ -1237,8 +1623,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_VC_INFO, 12, 35, 696, 22, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 140, #CONTENT_W, 142)
-    tmpLbl = TextGadget(#PB_Any, 14, 12, 300, 16, "Output Format") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+  gCardVCMain = CreateCard(#PAD, 140, #CONTENT_W, 142)
+    gLblVCFmt = TextGadget(#PB_Any, 14, 12, 300, 16, "Output Format") : SetGadgetColor(gLblVCFmt, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblVCFmt, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblVCFmt, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_VC_FORMAT, 14, 32, 336, 25)
     AddGadgetItem(#COMBO_VC_FORMAT, -1, "MP4 (H.264 - Universal)")
     AddGadgetItem(#COMBO_VC_FORMAT, -1, "MP4 (H.265 / HEVC - Smaller)")
@@ -1250,7 +1636,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_VC_FORMAT, -1, "GIF (Animated)")
     SetGadgetState(#COMBO_VC_FORMAT, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 368, 12, 300, 16, "Quality / Compression") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblVCQual = TextGadget(#PB_Any, 368, 12, 300, 16, "Quality / Compression") : SetGadgetColor(gLblVCQual, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblVCQual, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblVCQual, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_VC_QUALITY, 368, 32, 338, 25)
     AddGadgetItem(#COMBO_VC_QUALITY, -1, "Copy Video (Remux - Fastest)")
     AddGadgetItem(#COMBO_VC_QUALITY, -1, "High Quality (CRF 18)")
@@ -1259,7 +1645,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_VC_QUALITY, -1, "Very Small (CRF 32)")
     SetGadgetState(#COMBO_VC_QUALITY, 2)
     
-    tmpLbl = TextGadget(#PB_Any, 14, 74, 210, 16, "Resolution") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblVCRes = TextGadget(#PB_Any, 14, 74, 210, 16, "Resolution") : SetGadgetColor(gLblVCRes, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblVCRes, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblVCRes, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_VC_RES, 14, 94, 220, 25)
     AddGadgetItem(#COMBO_VC_RES, -1, "Original (Keep)")
     AddGadgetItem(#COMBO_VC_RES, -1, "4K (2160p)")
@@ -1269,7 +1655,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_VC_RES, -1, "360p")
     SetGadgetState(#COMBO_VC_RES, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 250, 74, 210, 16, "Frame Rate (FPS)") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblVCFPS = TextGadget(#PB_Any, 250, 74, 210, 16, "Frame Rate (FPS)") : SetGadgetColor(gLblVCFPS, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblVCFPS, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblVCFPS, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_VC_FPS, 250, 94, 220, 25)
     AddGadgetItem(#COMBO_VC_FPS, -1, "Original (Keep)")
     AddGadgetItem(#COMBO_VC_FPS, -1, "60 fps")
@@ -1279,7 +1665,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_VC_FPS, -1, "10 fps")
     SetGadgetState(#COMBO_VC_FPS, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 486, 74, 210, 16, "Encoding Speed") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblVCPreset = TextGadget(#PB_Any, 486, 74, 210, 16, "Encoding Speed") : SetGadgetColor(gLblVCPreset, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblVCPreset, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblVCPreset, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_VC_PRESET, 486, 94, 220, 25)
     AddGadgetItem(#COMBO_VC_PRESET, -1, "Fast")
     AddGadgetItem(#COMBO_VC_PRESET, -1, "Medium (Balanced)")
@@ -1287,8 +1673,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     SetGadgetState(#COMBO_VC_PRESET, 1)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 292, #CONTENT_W, 74)
-    tmpLbl = TextGadget(#PB_Any, 14, 12, 300, 16, "Audio Track") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+  gCardVCAudio = CreateCard(#PAD, 292, #CONTENT_W, 74)
+    gLblVCAudio = TextGadget(#PB_Any, 14, 12, 300, 16, "Audio Track") : SetGadgetColor(gLblVCAudio, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblVCAudio, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblVCAudio, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_VC_AUDIO, 14, 32, 336, 25)
     AddGadgetItem(#COMBO_VC_AUDIO, -1, "Auto (Recommended)")
     AddGadgetItem(#COMBO_VC_AUDIO, -1, "Copy Original (No re-encode)")
@@ -1323,7 +1709,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(3), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Cut Video", "Play, trim Start/End, place Split lines, and manually delete unwanted clips.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 58)
+  gCardCutTop = CreateCard(#PAD, 64, #CONTENT_W, 58)
     tmpLbl = TextGadget(#PB_Any, 12, 9, 85, 18, "Input Video:")
     SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
     CreateFluentInput(#STR_CUT_INPUT, 100, 6, 518, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
@@ -1331,7 +1717,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_CUT_INFO, 12, 32, 696, 20, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 128, #CONTENT_W, 376)
+  gCardCutMain = CreateCard(#PAD, 128, #CONTENT_W, 376)
     ; Wide video preview viewport
     CanvasGadget(#CANVAS_CUT_PREVIEW, 12, 10, 696, 212)
     
@@ -1363,13 +1749,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CutUpdateButtonsState()
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 510, #CONTENT_W, 48)
+  gCardCutOpts = CreateCard(#PAD, 510, #CONTENT_W, 48)
     CreateFluentCheckBox(#CHK_CUT_FAST, 14, 13, 275, 22, "Fast cut without quality loss (Copy)", gColSurface, #True)
     TextGadget(#TXT_CUT_MODE_HINT, 294, 15, 178, 18, "Instant, nearest keyframe")
     SetGadgetColor(#TXT_CUT_MODE_HINT, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_CUT_MODE_HINT, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_CUT_MODE_HINT, FontID(gFontBodySm))
     
-    tmpLbl = TextGadget(#PB_Any, 478, 15, 80, 18, "Preview FPS:")
-    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    gLblCutFPS = TextGadget(#PB_Any, 478, 15, 80, 18, "Preview FPS:")
+    SetGadgetColor(gLblCutFPS, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblCutFPS, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(gLblCutFPS, FontID(gFontLabel))
     CreateFluentCombo(#COMBO_CUT_FPS, 560, 12, 146, 24)
     AddGadgetItem(#COMBO_CUT_FPS, -1, "Normal (Video FPS)")
     AddGadgetItem(#COMBO_CUT_FPS, -1, "15 FPS (Light)")
@@ -1402,7 +1788,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   CanvasGadget(#BTN_MA_VIEW, #PAD + #CONTENT_W - 198, 20, 198, 28)
   DrawMAViewSwitcher()
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 44)
+  gCardMATop = CreateCard(#PAD, 64, #CONTENT_W, 44)
     CreateFluentCombo(#COMBO_MA_MODE, 12, 10, 130, 24)
     AddGadgetItem(#COMBO_MA_MODE, -1, "Single File")
     AddGadgetItem(#COMBO_MA_MODE, -1, "Folder (Batch)")
@@ -1412,7 +1798,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentButton(#BTN_MA_BROWSE, 626, 10, 82, 24, "Browse...", 1, gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 116, #CONTENT_W, 392)
+  gCardMAMain = CreateCard(#PAD, 116, #CONTENT_W, 392)
     ; Unified toolbar for List & Timeline
     CreateFluentButton(#BTN_MA_SORT_AZ, 12, 8, 74, 26, "Sort A-Z", 1, gColSurface)
     CreateFluentButton(#BTN_MA_RELOAD_LIST, 90, 8, 58, 26, "Reload", 1, gColSurface)
@@ -1428,7 +1814,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   CloseGadgetList()
   
   ; Output Format, Bitrate & Per-Clip Fade Card
-  tmpCard = CreateCard(#PAD, 516, #CONTENT_W, 68)
+  gCardMAFmt = CreateCard(#PAD, 516, #CONTENT_W, 68)
     tmpLbl = TextGadget(#PB_Any, 12, 13, 90, 18, "Output Format:")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
     CreateFluentCombo(#COMBO_MA_FORMAT, 104, 9, 160, 25)
@@ -1452,8 +1838,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_MA_BITRATE, -1, "320k")
     SetGadgetState(#COMBO_MA_BITRATE, 2)
     
-    tmpLbl = TextGadget(#PB_Any, 448, 13, 260, 18, "Shift+Click range  •  Drag to reorder", #PB_Text_Right)
-    SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblMAHint = TextGadget(#PB_Any, 448, 13, 260, 18, "Shift+Click range  •  Drag to reorder", #PB_Text_Right)
+    SetGadgetColor(gLblMAHint, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblMAHint, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblMAHint, FontID(gFontBodySm))
     
     TextGadget(#TXT_MA_FADEIN_LBL, 12, 44, 48, 18, "Fade In:")
     SetGadgetColor(#TXT_MA_FADEIN_LBL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_MA_FADEIN_LBL, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(#TXT_MA_FADEIN_LBL, FontID(gFontBodySm))
@@ -1489,7 +1875,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(5), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Extract Audio", "Extract the audio track from any video file.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardEATop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     tmpLbl = TextGadget(#PB_Any, 12, 11, 85, 18, "Input Video:")
     SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
     CreateFluentInput(#STR_AUDIO_INPUT, 100, 8, 518, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
@@ -1497,7 +1883,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_AUDIO_INFO, 12, 35, 696, 22, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 140, #CONTENT_W, 60)
+  gCardEAFmt = CreateCard(#PAD, 140, #CONTENT_W, 60)
     TextGadget(#TXT_FORMAT_LABEL, 14, 20, 100, 18, "Output Format:")
     SetGadgetColor(#TXT_FORMAT_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_FORMAT_LABEL, FontID(gFontLabel))
     CreateFluentCombo(#COMBO_FORMAT, 120, 17, 290, 25)
@@ -1533,7 +1919,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(6), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Audio Convert", "Convert audio formats, adjust bitrate/sample rate, and edit ID3 tags.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardACTop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     tmpLbl = TextGadget(#PB_Any, 12, 11, 85, 18, "Input Audio:")
     SetGadgetFont(tmpLbl, FontID(gFontLabel)) : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText)
     CreateFluentInput(#STR_AC_INPUT, 100, 8, 518, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
@@ -1541,8 +1927,8 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_AC_INFO, 12, 35, 696, 22, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 140, #CONTENT_W, 70)
-    tmpLbl = TextGadget(#PB_Any, 14, 10, 150, 16, "Format") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+  gCardACOpts = CreateCard(#PAD, 140, #CONTENT_W, 70)
+    gLblACFmt = TextGadget(#PB_Any, 14, 10, 150, 16, "Format") : SetGadgetColor(gLblACFmt, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblACFmt, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblACFmt, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_AC_FORMAT, 14, 30, 160, 25)
     AddGadgetItem(#COMBO_AC_FORMAT, -1, "MP3")
     AddGadgetItem(#COMBO_AC_FORMAT, -1, "M4A")
@@ -1551,7 +1937,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_AC_FORMAT, -1, "OGG")
     SetGadgetState(#COMBO_AC_FORMAT, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 190, 10, 150, 16, "Bitrate") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblACBit = TextGadget(#PB_Any, 190, 10, 150, 16, "Bitrate") : SetGadgetColor(gLblACBit, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblACBit, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblACBit, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_AC_BITRATE, 190, 30, 160, 25)
     AddGadgetItem(#COMBO_AC_BITRATE, -1, "Auto")
     AddGadgetItem(#COMBO_AC_BITRATE, -1, "64k")
@@ -1561,7 +1947,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_AC_BITRATE, -1, "320k")
     SetGadgetState(#COMBO_AC_BITRATE, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 366, 10, 150, 16, "Sample Rate") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblACSR = TextGadget(#PB_Any, 366, 10, 150, 16, "Sample Rate") : SetGadgetColor(gLblACSR, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblACSR, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblACSR, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_AC_SAMPLERATE, 366, 30, 160, 25)
     AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "Auto")
     AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "22050")
@@ -1569,7 +1955,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_AC_SAMPLERATE, -1, "48000")
     SetGadgetState(#COMBO_AC_SAMPLERATE, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 542, 10, 150, 16, "Channels") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblACCh = TextGadget(#PB_Any, 542, 10, 150, 16, "Channels") : SetGadgetColor(gLblACCh, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblACCh, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblACCh, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_AC_CHANNELS, 542, 30, 164, 25)
     AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Auto")
     AddGadgetItem(#COMBO_AC_CHANNELS, -1, "Mono")
@@ -1577,13 +1963,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     SetGadgetState(#COMBO_AC_CHANNELS, 0)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 220, #CONTENT_W, 68)
+  gCardACVol = CreateCard(#PAD, 220, #CONTENT_W, 68)
     tmpLbl = TextGadget(#PB_Any, 14, 10, 180, 16, "Volume / Amplify") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
     CreateFluentSlider(#TRACK_AC_VOLUME, 14, 32, 320, 24, 10, 400, 100, gColSurface)
     TextGadget(#TXT_AC_VOLUME_VAL, 342, 35, 118, 18, "100% (Original)")
     SetGadgetColor(#TXT_AC_VOLUME_VAL, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_AC_VOLUME_VAL, #PB_Gadget_FrontColor, gColPrimary) : SetGadgetFont(#TXT_AC_VOLUME_VAL, FontID(gFontBodySm))
     
-    tmpLbl = TextGadget(#PB_Any, 474, 10, 232, 16, "Normalize / Limiter") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(tmpLbl, FontID(gFontBodySm))
+    gLblACNorm = TextGadget(#PB_Any, 474, 10, 232, 16, "Normalize / Limiter") : SetGadgetColor(gLblACNorm, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(gLblACNorm, #PB_Gadget_FrontColor, gColTextMuted) : SetGadgetFont(gLblACNorm, FontID(gFontBodySm))
     CreateFluentCombo(#COMBO_AC_NORM, 474, 30, 232, 25)
     AddGadgetItem(#COMBO_AC_NORM, -1, "None")
     AddGadgetItem(#COMBO_AC_NORM, -1, "Limiter (Prevent Clipping)")
@@ -1592,20 +1978,20 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     SetGadgetState(#COMBO_AC_NORM, 0)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 298, #CONTENT_W, 146)
+  gCardACMeta = CreateCard(#PAD, 298, #CONTENT_W, 146)
     tmpLbl = TextGadget(#PB_Any, 14, 12, 220, 18, "Metadata (ID3 Tags)")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
     tmpLbl = TextGadget(#PB_Any, 14, 42, 42, 18, "Title:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
     CreateFluentInput(#STR_AC_META_TITLE, 60, 38, 286, 25, "", 0, gColSurface)
-    tmpLbl = TextGadget(#PB_Any, 366, 42, 42, 18, "Artist:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    gLblACArtist = TextGadget(#PB_Any, 366, 42, 42, 18, "Artist:") : SetGadgetColor(gLblACArtist, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(gLblACArtist, FontID(gFontBody))
     CreateFluentInput(#STR_AC_META_ARTIST, 412, 38, 294, 25, "", 0, gColSurface)
     tmpLbl = TextGadget(#PB_Any, 14, 74, 42, 18, "Album:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
     CreateFluentInput(#STR_AC_META_ALBUM, 60, 70, 286, 25, "", 0, gColSurface)
-    tmpLbl = TextGadget(#PB_Any, 366, 74, 42, 18, "Year:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    gLblACYear = TextGadget(#PB_Any, 366, 74, 42, 18, "Year:") : SetGadgetColor(gLblACYear, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(gLblACYear, FontID(gFontBody))
     CreateFluentInput(#STR_AC_META_YEAR, 412, 70, 120, 25, "", 0, gColSurface)
     tmpLbl = TextGadget(#PB_Any, 14, 106, 42, 18, "Genre:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
     CreateFluentInput(#STR_AC_META_GENRE, 60, 102, 150, 25, "", 0, gColSurface)
-    tmpLbl = TextGadget(#PB_Any, 230, 106, 70, 18, "Description:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontBody))
+    gLblACDesc = TextGadget(#PB_Any, 230, 106, 70, 18, "Description:") : SetGadgetColor(gLblACDesc, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(gLblACDesc, FontID(gFontBody))
     CreateFluentInput(#STR_AC_META_DESC, 304, 102, 402, 25, "", 0, gColSurface)
   CloseGadgetList()
   
@@ -1629,13 +2015,13 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(7), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Audio to Text", "Transcribe Persian or multilingual audio/video offline (Whisper GGUF / Shenava ONNX).")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardTRTop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     CreateFluentInput(#STR_TR_INPUT, 12, 8, 606, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
     CreateFluentButton(#BTN_BROWSE_TR, 626, 8, 82, 24, "Browse...", 1, gColSurface)
     CreateFluentInfoBar(#TXT_TR_INFO, 12, 35, 696, 22, "Drop an audio or video file here, or click Browse...", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 138, #CONTENT_W, 80)
+  gCardTRModel = CreateCard(#PAD, 138, #CONTENT_W, 80)
     tmpLbl = TextGadget(#PB_Any, 12, 13, 52, 18, "Model:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
     CreateFluentInput(#STR_TR_MODEL, 68, 10, 550, 24, "", #PB_String_ReadOnly, gColSurfaceSub)
     CreateFluentButton(#BTN_BROWSE_TR_MODEL, 626, 10, 82, 24, "Browse...", 1, gColSurface)
@@ -1647,7 +2033,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     AddGadgetItem(#COMBO_TR_LANG, -1, "English (en)")
     SetGadgetState(#COMBO_TR_LANG, 0)
     
-    tmpLbl = TextGadget(#PB_Any, 326, 47, 68, 18, "Hardware:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
+    gLblTRHw = TextGadget(#PB_Any, 326, 47, 68, 18, "Hardware:") : SetGadgetColor(gLblTRHw, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(gLblTRHw, FontID(gFontLabel))
     CreateFluentCombo(#COMBO_TR_DEVICE, 398, 44, 310, 24)
     AddGadgetItem(#COMBO_TR_DEVICE, -1, "Auto (Vulkan GPU / CPU)")
     AddGadgetItem(#COMBO_TR_DEVICE, -1, "GPU (Vulkan)")
@@ -1655,7 +2041,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     SetGadgetState(#COMBO_TR_DEVICE, 0)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 226, #CONTENT_W, 356)
+  gCardTROut = CreateCard(#PAD, 226, #CONTENT_W, 356)
     tmpLbl = TextGadget(#PB_Any, 12, 11, 140, 18, "Transcript Output:") : SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
     CreateFluentCheckBox(#CHK_TR_SEGMENTED, 386, 8, 112, 22, "Segmented", gColSurface, #True)
     CreateFluentButton(#BTN_TR_COPY, 506, 6, 96, 26, "Copy Text", 1, gColSurface)
@@ -1694,7 +2080,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(8), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Convert", "Convert JPG, HEIC, PNG, WEBP, BMP, and TIFF images in single or batch mode.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardICTop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     CreateFluentCombo(#COMBO_IMG_MODE, 12, 8, 130, 24)
     AddGadgetItem(#COMBO_IMG_MODE, -1, "Single File")
     AddGadgetItem(#COMBO_IMG_MODE, -1, "Folder (Batch)")
@@ -1705,7 +2091,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_IMG_INFO, 12, 35, 696, 22, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 54)
+  gCardICOpts = CreateCard(#PAD, 136, #CONTENT_W, 54)
     TextGadget(#TXT_IMG_FORMAT_LABEL, 12, 17, 92, 18, "Output Format:")
     SetGadgetColor(#TXT_IMG_FORMAT_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMG_FORMAT_LABEL, FontID(gFontLabel))
     CreateFluentCombo(#COMBO_IMG_FORMAT, 108, 14, 185, 25)
@@ -1744,7 +2130,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(9), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Image Size", "Resize single or multiple images by percentage or exact dimensions.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardISTop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     CreateFluentCombo(#COMBO_IMGSZ_MODE, 12, 8, 130, 24)
     AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Single File")
     AddGadgetItem(#COMBO_IMGSZ_MODE, -1, "Folder (Batch)")
@@ -1755,7 +2141,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_IMGSZ_INFO, 12, 35, 696, 22, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 80)
+  gCardISScale = CreateCard(#PAD, 136, #CONTENT_W, 80)
     tmpLbl = TextGadget(#PB_Any, 14, 8, 240, 18, "Resize by Percentage")
     SetGadgetColor(tmpLbl, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(tmpLbl, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(tmpLbl, FontID(gFontLabel))
     CreateFluentCheckBox(#CHK_IMGSZ_SLIDER, 634, 6, 72, 22, "Enable", gColSurface, #True)
@@ -1768,7 +2154,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     SetGadgetColor(#TXT_IMGSZ_NEW, #PB_Gadget_BackColor, gColSurface) : SetGadgetColor(#TXT_IMGSZ_NEW, #PB_Gadget_FrontColor, gColText) : SetGadgetFont(#TXT_IMGSZ_NEW, FontID(gFontBodySm))
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 222, #CONTENT_W, 46)
+  gCardISDim = CreateCard(#PAD, 222, #CONTENT_W, 46)
     TextGadget(#TXT_IMGSZ_W_LABEL, 14, 14, 42, 18, "Width:")
     SetGadgetColor(#TXT_IMGSZ_W_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMGSZ_W_LABEL, FontID(gFontBody))
     CreateFluentInput(#STR_IMGSZ_W, 60, 10, 86, 24, "0", #PB_String_Numeric, gColSurface)
@@ -1780,7 +2166,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentCheckBox(#CHK_IMGSZ_ASPECT, 340, 12, 200, 22, "Keep aspect ratio", gColSurface, #True)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 274, #CONTENT_W, 46)
+  gCardISAlgo = CreateCard(#PAD, 274, #CONTENT_W, 46)
     TextGadget(#TXT_IMGSZ_ALGO_LABEL, 14, 14, 64, 18, "Algorithm:")
     SetGadgetColor(#TXT_IMGSZ_ALGO_LABEL, #PB_Gadget_BackColor, gColSurface) : SetGadgetFont(#TXT_IMGSZ_ALGO_LABEL, FontID(gFontBody))
     CreateFluentCombo(#COMBO_IMGSZ_ALGO, 80, 11, 300, 24)
@@ -1820,7 +2206,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
   SetGadgetColor(gPageContainers(10), #PB_Gadget_BackColor, gColCanvas)
   CreatePageHeader(#PAD, 14, "Metadata Remover", "Remove EXIF, GPS, XMP, and IPTC metadata from images using ExifTool.")
   
-  tmpCard = CreateCard(#PAD, 64, #CONTENT_W, 66)
+  gCardIMTop = CreateCard(#PAD, 64, #CONTENT_W, 66)
     CreateFluentCombo(#COMBO_IMGMETA_MODE, 12, 8, 130, 24)
     AddGadgetItem(#COMBO_IMGMETA_MODE, -1, "Single File")
     AddGadgetItem(#COMBO_IMGMETA_MODE, -1, "Folder (Batch)")
@@ -1831,7 +2217,7 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     CreateFluentInfoBar(#TXT_IMGMETA_INFO, 12, 35, 696, 22, "", gColSurface)
   CloseGadgetList()
   
-  tmpCard = CreateCard(#PAD, 136, #CONTENT_W, 54)
+  gCardIMOpts = CreateCard(#PAD, 136, #CONTENT_W, 54)
     CreateFluentCheckBox(#CHK_IMGMETA_KEEP_ICC, 14, 16, 205, 22, "Keep color profile (ICC)", gColSurface, #True)
     CreateFluentCheckBox(#CHK_IMGMETA_KEEP_ORIENT, 248, 16, 175, 22, "Keep orientation", gColSurface, #True)
     CreateFluentCheckBox(#CHK_IMGMETA_OVERWRITE, 456, 16, 230, 22, "Overwrite original files", gColSurface, #False)
@@ -1888,6 +2274,10 @@ If OpenWindow(#WIN_MAIN, 0, 0, 960, 720, #APP_TITLE, #PB_Window_BorderLess | #PB
     SyncFluentButtons()
     ev = WaitWindowEvent()
     Select ev
+      Case #PB_Event_SizeWindow
+        LayoutMainWindow()
+      Case #PB_Event_MaximizeWindow, #PB_Event_RestoreWindow
+        LayoutMainWindow(#True)
       Case #PB_Event_CloseWindow
         StopMVProbe()
         StopMVAudioProbe()
